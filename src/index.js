@@ -47,20 +47,16 @@ client.on(Events.GuildMemberAdd, async (member) => {
   if (config.autoroleId) {
     await member.roles.add(config.autoroleId).catch((e) => console.error('Autorole failed:', e.message));
   }
+
   const channel = await getTextChannel(member.guild, config.welcomeChannelId);
   if (!channel) return;
 
   const embed = new EmbedBuilder()
     .setColor(config.color)
-    .setAuthor({ name: member.guild.name, iconURL: member.guild.iconURL() ?? undefined })
-    .setTitle(`Welcome, ${member.user.displayName}! 🎉`)
-    .setDescription(
-      `Hey ${member}, welcome to **${member.guild.name}**!\n\n` +
-    )
-    .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
-    .setFooter({ text: `Member #${member.guild.memberCount}` })
-    .setTimestamp();
-  await channel.send({ content: `${member}`, embeds: [embed] }).catch(console.error);
+    .setDescription(`**${member.user.displayName}** has joined the server.`)
+    .setThumbnail(member.user.displayAvatarURL({ size: 256 }));
+
+  await channel.send({ embeds: [embed] }).catch(console.error);
 });
 
 // Slash commands, buttons and select menus

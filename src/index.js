@@ -56,8 +56,6 @@ client.on(Events.GuildMemberAdd, async (member) => {
     .setTitle(`Welcome, ${member.user.displayName}! 🎉`)
     .setDescription(
       `Hey ${member}, welcome to **${member.guild.name}**!\n\n` +
-        '📜 Read the rules\n🎭 Grab your roles\n🎮 Come play our Roblox games with us\n\n' +
-        'Need help? Open a ticket anytime.',
     )
     .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
     .setFooter({ text: `Member #${member.guild.memberCount}` })

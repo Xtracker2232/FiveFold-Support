@@ -59,12 +59,12 @@ client.on(Events.GuildMemberAdd, async (member) => {
   await channel.send({ embeds: [embed] }).catch(console.error);
 });
 
-// Slash commands, buttons and select menus
+// Slash commands, buttons, select menus and popups (modals)
 client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.isChatInputCommand()) {
       await commandMap.get(i.commandName)?.execute(i);
-    } else if (i.isButton() || i.isStringSelectMenu()) {
+    } else if (i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) {
       await components[i.customId.split(':')[0]]?.(i);
     }
   } catch (err) {

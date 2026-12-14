@@ -7,6 +7,7 @@ const modules = [
   require('./tickets'),
   require('./info'),
   require('./rules'),
+  require('./verify'),
 ];
 
 const commands = modules.flatMap((m) => m.commands);

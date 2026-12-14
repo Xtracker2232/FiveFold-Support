@@ -46,6 +46,16 @@ Dans le panel, onglet **Rules** : *Load rules template*, choisis le rôle à don
 Quand un membre clique sur **Accept the rules**, il reçoit le rôle.
 Le rôle du bot doit être **au-dessus** de ce rôle dans Paramètres du serveur → Rôles.
 
+### Vérification par captcha
+
+Tape `/verify-panel role:@Membre` dans le salon `#verification` (ou ajoute `channel:`).
+Quand quelqu'un clique sur **Verify**, il reçoit une image avec un code de 5 caractères (visible par lui seul), clique sur **Enter code** et le tape.
+Bon code → il reçoit le rôle. Mauvais code → une **nouvelle image** s'affiche tout de suite. 5 essais au total, puis 1 minute d'attente. Chaque image expire après 5 minutes.
+Les vérifications réussies sont notées dans `MOD_LOG_CHANNEL_ID`.
+
+Pour bloquer le serveur aux non-vérifiés : retire *Voir les salons* à `@everyone` partout sauf `#verification`, et donne-le au rôle de vérification.
+Le rôle du bot doit être **au-dessus** de ce rôle.
+
 ## Commandes
 
 | Commande | Qui | Description |
@@ -55,6 +65,7 @@ Le rôle du bot doit être **au-dessus** de ce rôle dans Paramètres du serveur
 | `/clear` | Staff | Supprime 1 à 100 messages |
 | `/announce` | Admin | Annonce en embed dans `ANNOUNCE_CHANNEL_ID` (ping @everyone et bouton "Play now" optionnels) |
 | `/ticket-panel` | Admin | Menu de tickets par catégorie (bug, report, partenariat, autre), avec Claim, Close et transcript envoyé dans les logs |
+| `/verify-panel` | Admin | Panneau de vérification par captcha : le membre clique sur **Verify**, tape le code de l'image et reçoit le rôle choisi |
 | `/add` `/delete` | Staff ou créateur du ticket | Ajoute ou retire quelqu'un d'un ticket (dans le salon du ticket) |
 | `/suggest` | Tout le monde | Suggestion avec votes ✅ ❌, fil de discussion, et boutons Approve/Deny pour le staff |
 | `/roblox` | Tout le monde | Profil Roblox (avatar, amis, followers, date de création) |

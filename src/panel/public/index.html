@@ -195,6 +195,7 @@
           <button class="tab" data-tab="embed">Embed <span class="badge hidden" id="embedBadge">ON</span></button>
           <button class="tab" data-tab="buttons">Buttons <span class="badge hidden" id="btnBadge">0</span></button>
           <button class="tab" data-tab="rules">Rules <span class="badge hidden" id="rulesBadge">ON</span></button>
+          <button class="tab" data-tab="captcha">Captcha <span class="badge hidden" id="captchaBadge">ON</span></button>
         </div>
 
         <!-- Message tab -->
@@ -259,6 +260,19 @@
             <input id="verifyLabel" data-bind="verify.label" maxlength="80" />
           </div>
         </div>
+
+        <!-- Captcha tab -->
+        <div data-panel="captcha" class="hidden">
+          <p class="hint">Post a <b>Verify</b> button. Members who click it get a captcha image (only visible to them), type the code, and receive the role you choose. A new image is shown after each wrong code (5 attempts, then 1 minute wait).</p>
+          <button class="btn ghost small" id="captchaTemplate">🔐 Load verification template</button>
+          <label class="switch"><input type="checkbox" data-bind="captcha.enabled" /><span class="track"></span>Add a "Verify" (captcha) button</label>
+          <div id="captchaFields">
+            <label for="captchaRole">Role given after verification</label>
+            <select id="captchaRole" data-bind="captcha.roleId"></select>
+            <label for="captchaLabel">Button label</label>
+            <input id="captchaLabel" data-bind="captcha.label" maxlength="80" />
+          </div>
+        </div>
       </div>
 
       <div class="sendbar">
@@ -308,6 +322,7 @@ let info = null;
 const blank = () => ({
   content: '', useEmbed: false, buttons: [],
   verify: { enabled: false, roleId: '', label: '✅ Accept the rules' },
+  captcha: { enabled: false, roleId: '', label: '🔐 Verify' },
   embed: { color: '#7c5cff', author: '', authorIcon: '', title: '', url: '', description: '', fields: [], thumbnail: '', image: '', footer: '', timestamp: false },
 });
 let state = Object.assign(blank(), store.get('draft') || {});
@@ -399,6 +414,8 @@ async function load() {
     for (const r of info.roles) roleIns.appendChild(new Option('@' + r.name, r.id));
     const vRole = $('#verifyRole'); vRole.innerHTML = '<option value="">Choose a role…</option>';
     for (const r of info.roles) vRole.appendChild(new Option('@' + r.name, r.id));
+    const cRole = $('#captchaRole'); cRole.innerHTML = '<option value="">Choose a role…</option>';
+    for (const r of info.roles) cRole.appendChild(new Option('@' + r.name, r.id));
 
     renderHistory(info.history);
     syncInputs();
@@ -460,10 +477,13 @@ function render() {
   $('#pContent').innerHTML = md(state.content);
   $('#pEmbed').innerHTML = state.useEmbed ? embedHtml(state.embed) : '';
   $('#pButtons').innerHTML =
+    (state.captcha.enabled ? `<span class="dc-btn green">${esc(state.captcha.label || '🔐 Verify')}</span>` : '') +
     (state.verify.enabled ? `<span class="dc-btn green">${esc(state.verify.label || '✅ Accept the rules')}</span>` : '') +
     state.buttons.filter((b) => b.label.trim()).map((b) => `<span class="dc-btn">${esc(b.label)} <span style="opacity:.7">↗</span></span>`).join('');
   $('#verifyFields').classList.toggle('hidden', !state.verify.enabled);
   $('#rulesBadge').classList.toggle('hidden', !state.verify.enabled);
+  $('#captchaFields').classList.toggle('hidden', !state.captcha.enabled);
+  $('#captchaBadge').classList.toggle('hidden', !state.captcha.enabled);
   $('#embedFields').classList.toggle('hidden', !state.useEmbed);
   $('#embedBadge').classList.toggle('hidden', !state.useEmbed);
   $('#btnBadge').textContent = state.buttons.length; $('#btnBadge').classList.toggle('hidden', !state.buttons.length);
@@ -549,6 +569,22 @@ $('#rulesTemplate').onclick = () => {
   syncInputs();
   toast('Rules template loaded — choose the role, then a channel');
 };
+$('#captchaTemplate').onclick = () => {
+  const hasEmbed = state.useEmbed && (state.embed.title || state.embed.description);
+  if (hasEmbed && !confirm('Replace the current embed with the verification template?')) return;
+  state.useEmbed = true;
+  Object.assign(state.embed, {
+    color: '#7c5cff', author: info?.guild.name || 'Fivefold Studio', authorIcon: info?.guild.icon || '',
+    title: '🔐 Verification', url: '',
+    description: 'Welcome! To access the server, click **Verify** below and type the code shown in the image.\n\n' +
+      'The image is only visible to you. If you get it wrong, a new one appears right away.',
+    fields: [], thumbnail: '', image: '',
+    footer: 'This keeps bots and raids out of the server.', timestamp: false,
+  });
+  state.captcha.enabled = true;
+  syncInputs();
+  toast('Verification template loaded — choose the role, then a channel');
+};
 $('#resetBtn').onclick = () => { if (confirm('Clear the whole message?')) { state = blank(); syncInputs(); } };
 $('#logoutBtn').onclick = () => { try { sessionStorage.removeItem('pw'); } catch {} location.reload(); };
 $('#loginBtn').onclick = () => { password = $('#pw').value; load(); };
@@ -560,9 +596,10 @@ async function send() {
   const channelId = $('#channel').value;
   if (!channelId) return toast('Choose a channel first', 'err');
   if (state.verify.enabled && !state.verify.roleId) return toast('Choose the role for the rules button (Rules tab)', 'err');
+  if (state.captcha.enabled && !state.captcha.roleId) return toast('Choose the role for the Verify button (Captcha tab)', 'err');
   const btn = $('#sendBtn'); btn.disabled = true;
   try {
-    const body = { channelId, content: state.content, buttons: state.buttons, verify: state.verify };
+    const body = { channelId, content: state.content, buttons: state.buttons, verify: state.verify, captcha: state.captcha };
     if (state.useEmbed) body.embed = state.embed;
     const res = await api('/api/send', body);
     toast(`Message sent! ✅ <a href="${esc(res.url)}" target="_blank" rel="noopener">Open</a>`);

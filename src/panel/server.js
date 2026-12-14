@@ -60,28 +60,33 @@ function buildEmbed(e) {
   return embed;
 }
 
-function buildButtons(list, extra) {
+function buildButtons(list, extra = []) {
   const buttons = (Array.isArray(list) ? list : [])
     .filter((b) => str(b.label, 80) && isUrl(b.url))
     .map((b) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(str(b.label, 80)).setURL(b.url.trim()));
-  if (extra) buttons.unshift(extra);
+  buttons.unshift(...extra.filter(Boolean));
   return buttons.length ? [new ActionRowBuilder().addComponents(buttons.slice(0, 5))] : [];
 }
 
 // "Accept the rules" button: gives the chosen role when clicked
-function buildVerifyButton(guild, verify) {
-  if (!verify?.enabled) return { button: null };
-  const role = guild.roles.cache.get(String(verify.roleId));
-  if (!role || role.managed || role.id === guild.id) return { error: 'Pick a valid role for the "Accept the rules" button' };
+// Same for the "Verify" button (captcha, handled in commands/verify.js)
+function buildRoleButton(guild, opts, { prefix, name, defaultLabel }) {
+  if (!opts?.enabled) return { button: null };
+  const role = guild.roles.cache.get(String(opts.roleId));
+  if (!role || role.managed || role.id === guild.id) return { error: `Pick a valid role for the "${name}" button` };
   if (role.position >= guild.members.me.roles.highest.position) {
     return { error: `Move the bot's role above "${role.name}" in Server Settings → Roles, or it can't give it` };
   }
   const button = new ButtonBuilder()
-    .setCustomId(`rules_accept:${role.id}`)
+    .setCustomId(`${prefix}:${role.id}`)
     .setStyle(ButtonStyle.Success)
-    .setLabel(str(verify.label, 80) || '✅ Accept the rules');
+    .setLabel(str(opts.label, 80) || defaultLabel);
   return { button };
 }
+const buildVerifyButton = (guild, verify) =>
+  buildRoleButton(guild, verify, { prefix: 'rules_accept', name: 'Accept the rules', defaultLabel: '✅ Accept the rules' });
+const buildCaptchaButton = (guild, captcha) =>
+  buildRoleButton(guild, captcha, { prefix: 'verify_start', name: 'Verify', defaultLabel: '🔐 Verify' });
 
 module.exports = function startPanel(client) {
   const { host, port, password } = config.panel;
@@ -136,19 +141,21 @@ module.exports = function startPanel(client) {
   });
 
   app.post('/api/send', async (req, res) => {
-    const { channelId, content, embed, buttons, verify } = req.body ?? {};
+    const { channelId, content, embed, buttons, verify, captcha } = req.body ?? {};
     const guild = getGuild();
     const channel = guild?.channels.cache.get(channelId);
     if (!channel?.isTextBased()) return res.status(400).json({ error: 'Pick a valid channel' });
     const { button: verifyButton, error: verifyError } = buildVerifyButton(guild, verify);
     if (verifyError) return res.status(400).json({ error: verifyError });
+    const { button: captchaButton, error: captchaError } = buildCaptchaButton(guild, captcha);
+    if (captchaError) return res.status(400).json({ error: captchaError });
 
     const payload = { allowedMentions: { parse: ['users', 'roles', 'everyone'] } };
     const text = str(content, 2000);
     if (text) payload.content = text;
     const builtEmbed = buildEmbed(embed);
     if (builtEmbed) payload.embeds = [builtEmbed];
-    payload.components = buildButtons(buttons, verifyButton);
+    payload.components = buildButtons(buttons, [captchaButton, verifyButton]);
 
     if (!payload.content && !payload.embeds) return res.status(400).json({ error: 'The message is empty' });
 

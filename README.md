@@ -48,7 +48,8 @@ Le rôle du bot doit être **au-dessus** de ce rôle dans Paramètres du serveur
 
 ### Vérification par captcha
 
-Tape `/verify-panel role:@Membre` dans le salon `#verification` (ou ajoute `channel:`).
+Depuis le panel web, onglet **Captcha** : *Load verification template*, choisis le rôle à donner, le salon `#verification`, puis **Send**.
+Tu peux aussi taper `/verify-panel role:@Membre` sur Discord (ou ajouter `channel:`).
 Quand quelqu'un clique sur **Verify**, il reçoit une image avec un code de 5 caractères (visible par lui seul), clique sur **Enter code** et le tape.
 Bon code → il reçoit le rôle. Mauvais code → une **nouvelle image** s'affiche tout de suite. 5 essais au total, puis 1 minute d'attente. Chaque image expire après 5 minutes.
 Les vérifications réussies sont notées dans `MOD_LOG_CHANNEL_ID`.

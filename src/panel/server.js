@@ -68,8 +68,7 @@ function buildButtons(list, extra = []) {
   return buttons.length ? [new ActionRowBuilder().addComponents(buttons.slice(0, 5))] : [];
 }
 
-// "Accept the rules" button: gives the chosen role when clicked
-// Same for the "Verify" button (captcha, handled in commands/verify.js)
+// "Verify" button (captcha, handled in commands/verify.js): gives the chosen role after the captcha
 function buildRoleButton(guild, opts, { prefix, name, defaultLabel }) {
   if (!opts?.enabled) return { button: null };
   const role = guild.roles.cache.get(String(opts.roleId));
@@ -83,8 +82,6 @@ function buildRoleButton(guild, opts, { prefix, name, defaultLabel }) {
     .setLabel(str(opts.label, 80) || defaultLabel);
   return { button };
 }
-const buildVerifyButton = (guild, verify) =>
-  buildRoleButton(guild, verify, { prefix: 'rules_accept', name: 'Accept the rules', defaultLabel: '✅ Accept the rules' });
 const buildCaptchaButton = (guild, captcha) =>
   buildRoleButton(guild, captcha, { prefix: 'verify_start', name: 'Verify', defaultLabel: '🔐 Verify' });
 
@@ -141,12 +138,10 @@ module.exports = function startPanel(client) {
   });
 
   app.post('/api/send', async (req, res) => {
-    const { channelId, content, embed, buttons, verify, captcha } = req.body ?? {};
+    const { channelId, content, embed, buttons, captcha } = req.body ?? {};
     const guild = getGuild();
     const channel = guild?.channels.cache.get(channelId);
     if (!channel?.isTextBased()) return res.status(400).json({ error: 'Pick a valid channel' });
-    const { button: verifyButton, error: verifyError } = buildVerifyButton(guild, verify);
-    if (verifyError) return res.status(400).json({ error: verifyError });
     const { button: captchaButton, error: captchaError } = buildCaptchaButton(guild, captcha);
     if (captchaError) return res.status(400).json({ error: captchaError });
 
@@ -155,7 +150,7 @@ module.exports = function startPanel(client) {
     if (text) payload.content = text;
     const builtEmbed = buildEmbed(embed);
     if (builtEmbed) payload.embeds = [builtEmbed];
-    payload.components = buildButtons(buttons, [captchaButton, verifyButton]);
+    payload.components = buildButtons(buttons, [captchaButton]);
 
     if (!payload.content && !payload.embeds) return res.status(400).json({ error: 'The message is empty' });
 

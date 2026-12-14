@@ -194,7 +194,7 @@
           <button class="tab active" data-tab="message">Message</button>
           <button class="tab" data-tab="embed">Embed <span class="badge hidden" id="embedBadge">ON</span></button>
           <button class="tab" data-tab="buttons">Buttons <span class="badge hidden" id="btnBadge">0</span></button>
-          <button class="tab" data-tab="rules">Rules <span class="badge hidden" id="rulesBadge">ON</span></button>
+          <button class="tab" data-tab="rules">Rules</button>
           <button class="tab" data-tab="captcha">Captcha <span class="badge hidden" id="captchaBadge">ON</span></button>
         </div>
 
@@ -250,15 +250,8 @@
 
         <!-- Rules tab -->
         <div data-panel="rules" class="hidden">
-          <p class="hint">Post your server rules with an <b>Accept</b> button. Everyone who clicks it gets the role you choose (e.g. <b>Member</b>).</p>
+          <p class="hint">Load a ready-made rules embed, then pick a channel and send it.</p>
           <button class="btn ghost small" id="rulesTemplate">📜 Load rules template</button>
-          <label class="switch"><input type="checkbox" data-bind="verify.enabled" /><span class="track"></span>Add an "Accept the rules" button</label>
-          <div id="verifyFields">
-            <label for="verifyRole">Role given on accept</label>
-            <select id="verifyRole" data-bind="verify.roleId"></select>
-            <label for="verifyLabel">Button label</label>
-            <input id="verifyLabel" data-bind="verify.label" maxlength="80" />
-          </div>
         </div>
 
         <!-- Captcha tab -->
@@ -321,7 +314,6 @@ let info = null;
 
 const blank = () => ({
   content: '', useEmbed: false, buttons: [],
-  verify: { enabled: false, roleId: '', label: '✅ Accept the rules' },
   captcha: { enabled: false, roleId: '', label: '🔐 Verify' },
   embed: { color: '#7c5cff', author: '', authorIcon: '', title: '', url: '', description: '', fields: [], thumbnail: '', image: '', footer: '', timestamp: false },
 });
@@ -412,8 +404,6 @@ async function load() {
 
     const roleIns = $('#roleInsert'); roleIns.innerHTML = '<option value="">@ Mention a role…</option>';
     for (const r of info.roles) roleIns.appendChild(new Option('@' + r.name, r.id));
-    const vRole = $('#verifyRole'); vRole.innerHTML = '<option value="">Choose a role…</option>';
-    for (const r of info.roles) vRole.appendChild(new Option('@' + r.name, r.id));
     const cRole = $('#captchaRole'); cRole.innerHTML = '<option value="">Choose a role…</option>';
     for (const r of info.roles) cRole.appendChild(new Option('@' + r.name, r.id));
 
@@ -478,10 +468,7 @@ function render() {
   $('#pEmbed').innerHTML = state.useEmbed ? embedHtml(state.embed) : '';
   $('#pButtons').innerHTML =
     (state.captcha.enabled ? `<span class="dc-btn green">${esc(state.captcha.label || '🔐 Verify')}</span>` : '') +
-    (state.verify.enabled ? `<span class="dc-btn green">${esc(state.verify.label || '✅ Accept the rules')}</span>` : '') +
     state.buttons.filter((b) => b.label.trim()).map((b) => `<span class="dc-btn">${esc(b.label)} <span style="opacity:.7">↗</span></span>`).join('');
-  $('#verifyFields').classList.toggle('hidden', !state.verify.enabled);
-  $('#rulesBadge').classList.toggle('hidden', !state.verify.enabled);
   $('#captchaFields').classList.toggle('hidden', !state.captcha.enabled);
   $('#captchaBadge').classList.toggle('hidden', !state.captcha.enabled);
   $('#embedFields').classList.toggle('hidden', !state.useEmbed);
@@ -563,11 +550,10 @@ $('#rulesTemplate').onclick = () => {
   Object.assign(state.embed, {
     color: '#7c5cff', author: info?.guild.name || 'Fivefold Studio', authorIcon: info?.guild.icon || '',
     title: '📜 Server Rules', url: '', description: RULES, fields: [], thumbnail: '', image: '',
-    footer: 'Click the button below to accept the rules and unlock the server.', timestamp: false,
+    footer: 'Please read and follow these rules.', timestamp: false,
   });
-  state.verify.enabled = true;
   syncInputs();
-  toast('Rules template loaded — choose the role, then a channel');
+  toast('Rules template loaded — choose a channel');
 };
 $('#captchaTemplate').onclick = () => {
   const hasEmbed = state.useEmbed && (state.embed.title || state.embed.description);
@@ -595,11 +581,10 @@ $('#sendBtn').onclick = send;
 async function send() {
   const channelId = $('#channel').value;
   if (!channelId) return toast('Choose a channel first', 'err');
-  if (state.verify.enabled && !state.verify.roleId) return toast('Choose the role for the rules button (Rules tab)', 'err');
   if (state.captcha.enabled && !state.captcha.roleId) return toast('Choose the role for the Verify button (Captcha tab)', 'err');
   const btn = $('#sendBtn'); btn.disabled = true;
   try {
-    const body = { channelId, content: state.content, buttons: state.buttons, verify: state.verify, captcha: state.captcha };
+    const body = { channelId, content: state.content, buttons: state.buttons, captcha: state.captcha };
     if (state.useEmbed) body.embed = state.embed;
     const res = await api('/api/send', body);
     toast(`Message sent! ✅ <a href="${esc(res.url)}" target="_blank" rel="noopener">Open</a>`);

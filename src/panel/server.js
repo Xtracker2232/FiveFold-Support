@@ -10,6 +10,7 @@ const {
   ButtonStyle,
 } = require('discord.js');
 const config = require('../config');
+const roblox = require('../roblox');
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const checkPassword = (given) => crypto.timingSafeEqual(hash(given ?? ''), hash(config.panel.password));
@@ -168,6 +169,18 @@ module.exports = function startPanel(client) {
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Roblox game: live player counter, bot status, auto-updating leaderboard
+  app.get('/api/roblox', async (req, res) => {
+    res.json({ ...(await roblox.panelInfo()), channels: roblox.counterChannels() });
+  });
+  app.post('/api/roblox', async (req, res) => {
+    try {
+      res.json({ ...(await roblox.update(req.body)), channels: roblox.counterChannels() });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
     }
   });
 

@@ -57,6 +57,18 @@ Les vérifications réussies sont notées dans `MOD_LOG_CHANNEL_ID`.
 Pour bloquer le serveur aux non-vérifiés : retire *Voir les salons* à `@everyone` partout sauf `#verification`, et donne-le au rôle de vérification.
 Le rôle du bot doit être **au-dessus** de ce rôle.
 
+### Jeu Roblox (carte « Roblox game »)
+
+Tout se règle dans le panel, sans commande :
+- **Statut du bot** avec le nombre de joueurs en direct (mis à jour chaque minute).
+- **Salon renommé** avec le nombre de joueurs (toutes les 6 min, limite de Discord). Un salon vocal fermé marche bien.
+- **Classement en direct** : le bot poste un message dans le salon choisi et le modifie toutes les 5 min (Argent, XP, Réputation, Clients).
+
+Textes : `{players}` = joueurs connectés, `{visits}` = visites.
+Le nombre de joueurs ne demande aucune clé. Le classement demande la variable `ROBLOX_API_KEY` :
+clé Open Cloud du groupe, système **ordered-data-stores**, expérience *data center*, **lecture seulement**.
+Les réglages sont gardés dans `DATA_DIR/roblox.json` (mets le Volume `/data` sur Railway pour ne pas les perdre).
+
 ## Commandes
 
 | Commande | Qui | Description |

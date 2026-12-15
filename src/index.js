@@ -3,6 +3,7 @@ const config = require('./config');
 const { commands, components } = require('./commands');
 const { errorEmbed, getTextChannel } = require('./utils');
 const startPanel = require('./panel/server');
+const roblox = require('./roblox');
 
 const missing = ['DISCORD_TOKEN', 'GUILD_ID'].filter((k) => !process.env[k]);
 if (missing.length) {
@@ -35,6 +36,7 @@ client.once(Events.ClientReady, async (c) => {
   else console.error('❌ The bot is not in the server set in GUILD_ID (invite it, commands will register automatically)');
 
   startPanel(client);
+  roblox.start(client);
 });
 
 // Bot invited after it started: register right away, no restart needed

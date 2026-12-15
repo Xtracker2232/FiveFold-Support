@@ -3,22 +3,24 @@
 // Leaderboard: Open Cloud ordered data stores "DCScore_<board>", keys "u_<userId>". Needs ROBLOX_API_KEY (read only).
 const fs = require('node:fs');
 const path = require('node:path');
-const { EmbedBuilder, ActivityType, ChannelType } = require('discord.js');
+const { EmbedBuilder, ActivityType, ChannelType, escapeMarkdown } = require('discord.js');
 const config = require('./config');
 
 const UNIVERSE = process.env.ROBLOX_UNIVERSE_ID || '10784053801';
 const KEY = process.env.ROBLOX_API_KEY;
 const short = (v) => {
   const a = Math.abs(v);
-  if (a >= 1e9) return (v / 1e9).toFixed(a >= 1e10 ? 0 : 1) + 'B';
-  if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M';
-  if (a >= 1e4) return (v / 1e3).toFixed(0) + 'K';
+  const f = (n, u) => (n >= 100 ? n.toFixed(0) : n.toFixed(1).replace(/\.0$/, '')) + u;
+  if (a >= 1e12) return f(v / 1e12, 'T');
+  if (a >= 1e9) return f(v / 1e9, 'B');
+  if (a >= 1e6) return f(v / 1e6, 'M');
+  if (a >= 1e3) return f(v / 1e3, 'K');
   return String(Math.round(v));
 };
 const BOARDS = {
   money: { name: 'Money', fr: 'Argent', col: 'Money', icon: '💰', fmt: (v) => '$' + short(v) },
   xp: { name: 'XP', fr: 'XP', col: 'XP', icon: '⭐', fmt: short },
-  rep: { name: 'Reputation', fr: 'Réputation', col: 'Rep', icon: '🏆', fmt: short },
+  rep: { name: 'Reputation', fr: 'Réputation', col: 'Rep', icon: '👍', fmt: short },
   clients: { name: 'Customers', fr: 'Clients', col: 'Cust.', icon: '🤝', fmt: short },
 };
 
@@ -153,22 +155,29 @@ async function table(sort, size) {
 const fill = (text, g) => String(text).replaceAll('{players}', g.playing.toLocaleString('en-US')).replaceAll('{visits}', g.visits.toLocaleString('en-US'));
 const medal = (n) => ['🥇', '🥈', '🥉'][n] || `**${n + 1}.**`;
 
-const pad = (t, n, right) => { t = String(t); if (t.length > n) t = t.slice(0, n - 1) + '…'; return right ? t.padStart(n) : t.padEnd(n); };
+const RANK = ['🥇', '🥈', '🥉'];
 
+// one block per player: name on its own line, all scores under it (nothing to misalign, works on phones too)
 async function boardEmbeds(sort, size) {
   const def = BOARDS[sort] || BOARDS.money;
   const [g, rows] = await Promise.all([game().catch(() => null), table(sort, size)]);
-  const cols = Object.keys(BOARDS);
-  const W = 7;
-  const head = ' # ' + pad('Player', 20) + cols.map((c) => pad(BOARDS[c].col, W, true)).join('');
-  const lines = rows.map((r, n) =>
-    pad(n + 1, 2, true) + ' ' + pad(r.name, 20) + cols.map((c) => pad(r[c] == null ? '-' : BOARDS[c].fmt(r[c]), W, true)).join(''));
-  const podium = rows.slice(0, 3).map((r, n) => `${['🥇', '🥈', '🥉'][n]} **${r.name}** — ${def.fmt(r[sort])}`).join('\n');
+  const cols = [sort, ...Object.keys(BOARDS).filter((c) => c !== sort)];
+  const block = (r, n) => {
+    const scores = cols.map((c) => {
+      const t = `${BOARDS[c].icon} ${r[c] == null ? '—' : BOARDS[c].fmt(r[c])}${c === 'xp' && r[c] != null ? ' XP' : ''}`;
+      return c === sort ? `**${t}**` : t;
+    });
+    return `${RANK[n] || `\`#${n + 1}\``} **${escapeMarkdown(r.name)}**\n${scores.join('  ·  ')}`;
+  };
   const e = new EmbedBuilder()
     .setColor(config.color)
-    .setTitle(`${def.icon} Leaderboard · sorted by ${def.name}`)
-    .setDescription(rows.length ? `${podium}\n\`\`\`\n${head}\n${'-'.repeat(head.length)}\n${lines.join('\n')}\n\`\`\`` : 'No scores yet.')
-    .setFooter({ text: g ? `${g.name} · ${g.playing} playing now · updates every 5 min` : 'Updates every 5 min' })
+    .setTitle(`🏆 Data Center Leaderboard`)
+    .setDescription(
+      rows.length
+        ? `Sorted by **${def.icon} ${def.name}**\n-# ${Object.values(BOARDS).map((b) => `${b.icon} ${b.name}`).join(' · ')}\n\n` + rows.map(block).join('\n\n')
+        : 'No scores yet.',
+    )
+    .setFooter({ text: (g ? `🟢 ${g.playing} playing now · ` : '') + 'Updates every 5 min' })
     .setTimestamp();
   if (g?.icon) e.setThumbnail(g.icon);
   if (g?.url) e.setURL(g.url);

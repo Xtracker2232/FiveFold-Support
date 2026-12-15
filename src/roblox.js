@@ -87,10 +87,27 @@ async function top(board, size = 10) {
     const r = await get(`${V2(board)}?maxPageSize=${size}&orderBy=value%20desc`, h);
     entries = (r.orderedDataStoreEntries || []).map((e) => ({ key: e.id, value: Number(e.value) }));
   } catch (e) {
+    if (String(e.message).includes('403')) throw new Error(e.message + ' · ' + (await keyScopes()));
     const r = await get(`${V1(board)}?max_page_size=${size}&order_by=desc`, h).catch(() => { throw e; });
     entries = (r.entries || []).map((x) => ({ key: x.id, value: Number(x.value) }));
   }
   return entries.map((x) => ({ id: (String(x.key).match(/^u_(\d+)$/) || [])[1], value: x.value })).filter((x) => x.id);
+}
+
+// what the key can really do (Roblox introspection), shown in the panel when access is refused
+async function keyScopes() {
+  try {
+    const res = await fetch('https://apis.roblox.com/api-keys/v1/introspect', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: KEY }),
+    });
+    const d = await res.json();
+    if (!res.ok) return `clé refusée par Roblox (${res.status})`;
+    const scopes = (d.scopes || []).map((x) => `${x.name} [${(x.operations || []).join(', ')}]`).join(' ; ') || 'aucune';
+    return `Clé « ${d.name || '?'} »${d.enabled === false ? ' DÉSACTIVÉE' : ''}${d.expired ? ' EXPIRÉE' : ''} · droits : ${scopes}` +
+      (d.universeIds?.length ? ` · jeux : ${d.universeIds.join(', ')}` : '') + ` · jeu attendu : ${UNIVERSE}`;
+  } catch (e) {
+    return 'vérification de la clé impossible : ' + e.message;
+  }
 }
 
 // one player's score on a board (null = none)

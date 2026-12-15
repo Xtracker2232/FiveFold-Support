@@ -585,7 +585,7 @@ $('#rbxSave').addEventListener('click', async () => {
       sort: $('#rbxSort').value },
   };
   const btn = $('#rbxSave'); btn.disabled = true;
-  try { showRoblox(await api('/api/roblox', body)); toast('Enregistré ✅'); }
+  try { showRoblox(await api('/api/roblox', body)); toast('Enregistré ✅ · mise à jour sur Discord en cours'); setTimeout(loadRoblox, 10000); }
   catch (e) { toast(esc(e.message), 'err'); }
   finally { btn.disabled = false; }
 });

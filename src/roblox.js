@@ -142,13 +142,12 @@ async function usernames(ids) {
 async function table(sort, size) {
   const list = await top(sort, size);
   const users = await usernames(list.map((x) => x.id));
-  const rows = [];
-  for (let n = 0; n < list.length; n++) {
-    const row = { name: users[n], [sort]: list[n].value };
-    for (const b of Object.keys(BOARDS)) if (b !== sort) row[b] = await entry(b, list[n].id);
-    rows.push(row);
-  }
-  return rows;
+  // all the other scores at once (in parallel), not one request after the other
+  return Promise.all(list.map(async (x, n) => {
+    const row = { name: users[n], [sort]: x.value };
+    await Promise.all(Object.keys(BOARDS).filter((b) => b !== sort).map(async (b) => { row[b] = await entry(b, x.id); }));
+    return row;
+  }));
 }
 
 // ---------- what the bot shows ----------
@@ -185,7 +184,9 @@ async function boardEmbeds(sort, size) {
 }
 
 let client = null;
-let lastCounter = '';
+let renaming = false;
+let running = Promise.resolve();
+let renamedAt = 0;
 let lastStatus = '';
 let lastError = '';
 
@@ -205,7 +206,13 @@ async function tickCounter(g) {
   if (!ch) throw new Error('Salon vocal du compteur introuvable');
   const name = fill(c.text, g).slice(0, 100);
   // Discord allows only 2 renames per 10 minutes per channel
-  if (name !== ch.name && name !== lastCounter) { await ch.setName(name); lastCounter = name; }
+  // Discord allows 2 renames per 10 min: never wait in its queue (that blocked the panel), retry on the next tick
+  if (renaming || name === ch.name || Date.now() - renamedAt < 5 * 60_000) return;
+  renaming = true;
+  ch.setName(name)
+    .then(() => { renamedAt = Date.now(); })
+    .catch((e) => { lastError = 'Compteur : ' + e.message; console.error('🎮 Roblox counter:', e.message); })
+    .finally(() => { renaming = false; });
 }
 
 async function tickBoard() {
@@ -263,6 +270,7 @@ function update(body) {
   }
   if (s.counter) {
     settings.counter.enabled = Boolean(s.counter.enabled);
+    if (okChannel(s.counter.channelId) !== settings.counter.channelId) renamedAt = 0;
     settings.counter.channelId = okChannel(s.counter.channelId);
     if (settings.counter.channelId && !guild.channels.cache.get(settings.counter.channelId).isVoiceBased()) throw new Error('Le compteur doit être un salon vocal');
     settings.counter.text = txt(s.counter.text, 100, defaults.counter.text);
@@ -279,8 +287,9 @@ function update(body) {
     if (settings.board.enabled && !KEY) throw new Error('Le classement a besoin de la variable ROBLOX_API_KEY sur Railway');
   }
   save();
-  lastCounter = '';
-  return run({ status: true, counter: true, board: true }).then(panelInfo);
+  // answer the panel right away; the Discord updates run in the background
+  running = running.then(() => run({ status: true, counter: true, board: true })).catch(() => {});
+  return panelInfo();
 }
 
 // all channels the counter can rename (text, voice, announcement, stage)

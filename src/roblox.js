@@ -102,7 +102,8 @@ async function keyScopes() {
     });
     const d = await res.json();
     if (!res.ok) return `clé refusée par Roblox (${res.status})`;
-    const scopes = (d.scopes || []).map((x) => `${x.name} [${(x.operations || []).join(', ')}]`).join(' ; ') || 'aucune';
+    if (!Array.isArray(d.scopes)) return 'réponse Roblox : ' + JSON.stringify(d).replaceAll(KEY, '***').slice(0, 600);
+    const scopes = d.scopes.map((x) => `${x.name} [${(x.operations || []).join(', ')}]`).join(' ; ') || 'aucune';
     return `Clé « ${d.name || '?'} »${d.enabled === false ? ' DÉSACTIVÉE' : ''}${d.expired ? ' EXPIRÉE' : ''} · droits : ${scopes}` +
       (d.universeIds?.length ? ` · jeux : ${d.universeIds.join(', ')}` : '') + ` · jeu attendu : ${UNIVERSE}`;
   } catch (e) {

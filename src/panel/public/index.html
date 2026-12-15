@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -168,10 +168,10 @@
   <div class="login-card">
     <div class="logo">5</div>
     <h1>Fivefold Panel</h1>
-    <p>Send messages as the bot.</p>
-    <label for="pw">Password</label>
+    <p>Envoie des messages avec le bot.</p>
+    <label for="pw">Mot de passe</label>
     <input id="pw" type="password" autocomplete="current-password" autofocus />
-    <button class="btn block" id="loginBtn">Log in</button>
+    <button class="btn block" id="loginBtn">Se connecter</button>
   </div>
 </div>
 
@@ -179,90 +179,90 @@
 <div id="app" class="hidden">
   <div class="topbar"><div class="topbar-inner">
     <img class="guild-icon" id="guildIcon" alt="" />
-    <div><div class="guild-name" id="guildName">Server</div><div class="guild-sub" id="guildSub"></div></div>
+    <div><div class="guild-name" id="guildName">Serveur</div><div class="guild-sub" id="guildSub"></div></div>
     <div class="spacer"></div>
-    <div class="status"><img id="botAvatar" alt="" /><span class="dot"></span><span id="botStatus">Online</span></div>
-    <button class="btn ghost small" id="logoutBtn">Log out</button>
+    <div class="status"><img id="botAvatar" alt="" /><span class="dot"></span><span id="botStatus">En ligne</span></div>
+    <button class="btn ghost small" id="logoutBtn">Déconnexion</button>
   </div></div>
 
   <main>
     <!-- Composer -->
     <section class="card">
-      <div class="card-head"><h2>✏️ Composer</h2><div class="spacer"></div><button class="btn ghost small" id="resetBtn">Reset</button></div>
+      <div class="card-head"><h2>✏️ Rédaction</h2><div class="spacer"></div><button class="btn ghost small" id="resetBtn">Tout effacer</button></div>
       <div class="card-body">
         <div class="tabs">
           <button class="tab active" data-tab="message">Message</button>
           <button class="tab" data-tab="embed">Embed <span class="badge hidden" id="embedBadge">ON</span></button>
-          <button class="tab" data-tab="buttons">Buttons <span class="badge hidden" id="btnBadge">0</span></button>
-          <button class="tab" data-tab="rules">Rules</button>
+          <button class="tab" data-tab="buttons">Boutons <span class="badge hidden" id="btnBadge">0</span></button>
+          <button class="tab" data-tab="rules">Règlement</button>
           <button class="tab" data-tab="captcha">Captcha <span class="badge hidden" id="captchaBadge">ON</span></button>
         </div>
 
         <!-- Message tab -->
         <div data-panel="message">
-          <label for="content">Text <span class="counter" id="contentCount">0 / 2000</span></label>
-          <textarea id="content" data-bind="content" maxlength="2000" rows="6" placeholder="Hello everyone! 👋  Supports **bold**, *italic*, # headings, > quotes, [links](https://...)"></textarea>
+          <label for="content">Texte <span class="counter" id="contentCount">0 / 2000</span></label>
+          <textarea id="content" data-bind="content" maxlength="2000" rows="6" placeholder="Salut tout le monde ! 👋  Accepte **gras**, *italique*, # titres, > citations, [liens](https://...)"></textarea>
           <div class="chips">
             <button class="chip" data-insert="@everyone">@everyone</button>
             <button class="chip" data-insert="@here">@here</button>
-            <span class="chip"><select id="roleInsert"><option value="">@ Mention a role…</option></select></span>
-            <span class="chip"><select id="channelInsert"><option value=""># Link a channel…</option></select></span>
+            <span class="chip"><select id="roleInsert"><option value="">@ Mentionner un rôle…</option></select></span>
+            <span class="chip"><select id="channelInsert"><option value=""># Lien vers un salon…</option></select></span>
           </div>
         </div>
 
         <!-- Embed tab -->
         <div data-panel="embed" class="hidden">
-          <label class="switch"><input type="checkbox" data-bind="useEmbed" /><span class="track"></span>Add an embed to the message</label>
+          <label class="switch"><input type="checkbox" data-bind="useEmbed" /><span class="track"></span>Ajouter un embed au message</label>
           <div id="embedFields">
-            <label>Color</label>
+            <label>Couleur</label>
             <div class="swatches" id="swatches"></div>
             <div class="row2">
-              <div><label>Author</label><input data-bind="embed.author" maxlength="256" placeholder="Fivefold Studio" /></div>
-              <div><label>Author icon URL</label><input data-bind="embed.authorIcon" placeholder="https://..." /></div>
+              <div><label>Auteur</label><input data-bind="embed.author" maxlength="256" placeholder="Fivefold Studio" /></div>
+              <div><label>URL de l'icône de l'auteur</label><input data-bind="embed.authorIcon" placeholder="https://..." /></div>
             </div>
             <div class="row2">
-              <div><label>Title</label><input data-bind="embed.title" maxlength="256" placeholder="📢 Big update!" /></div>
-              <div><label>Title link</label><input data-bind="embed.url" placeholder="https://..." /></div>
+              <div><label>Titre</label><input data-bind="embed.title" maxlength="256" placeholder="📢 Grosse mise à jour !" /></div>
+              <div><label>Lien du titre</label><input data-bind="embed.url" placeholder="https://..." /></div>
             </div>
             <label>Description <span class="counter" id="descCount">0 / 4096</span></label>
             <textarea data-bind="embed.description" maxlength="4096" rows="6"></textarea>
 
-            <label>Fields</label>
+            <label>Champs</label>
             <div id="fieldList"></div>
-            <button class="btn ghost small" id="addField" style="margin-top:10px">+ Add field</button>
+            <button class="btn ghost small" id="addField" style="margin-top:10px">+ Ajouter un champ</button>
 
             <div class="row2">
-              <div><label>Thumbnail URL</label><input data-bind="embed.thumbnail" placeholder="https://..." /></div>
-              <div><label>Big image URL</label><input data-bind="embed.image" placeholder="https://..." /></div>
+              <div><label>URL de la miniature</label><input data-bind="embed.thumbnail" placeholder="https://..." /></div>
+              <div><label>URL de la grande image</label><input data-bind="embed.image" placeholder="https://..." /></div>
             </div>
-            <label>Footer</label>
+            <label>Pied de page</label>
             <input data-bind="embed.footer" maxlength="2048" placeholder="Fivefold Studio" />
-            <label class="switch"><input type="checkbox" data-bind="embed.timestamp" /><span class="track"></span>Show timestamp</label>
+            <label class="switch"><input type="checkbox" data-bind="embed.timestamp" /><span class="track"></span>Afficher la date et l'heure</label>
           </div>
         </div>
 
         <!-- Buttons tab -->
         <div data-panel="buttons" class="hidden">
-          <label>Link buttons (max 5)</label>
+          <label>Boutons de lien (5 max)</label>
           <div id="buttonList"></div>
-          <button class="btn ghost small" id="addButton" style="margin-top:10px">+ Add button</button>
+          <button class="btn ghost small" id="addButton" style="margin-top:10px">+ Ajouter un bouton</button>
         </div>
 
         <!-- Rules tab -->
         <div data-panel="rules" class="hidden">
-          <p class="hint">Load a ready-made rules embed, then pick a channel and send it.</p>
-          <button class="btn ghost small" id="rulesTemplate">📜 Load rules template</button>
+          <p class="hint">Charge un règlement tout prêt (en anglais, pour les joueurs), choisis un salon et envoie-le.</p>
+          <button class="btn ghost small" id="rulesTemplate">📜 Charger le modèle de règlement</button>
         </div>
 
         <!-- Captcha tab -->
         <div data-panel="captcha" class="hidden">
-          <p class="hint">Post a <b>Verify</b> button. Members who click it get a captcha image (only visible to them), type the code, and receive the role you choose. A new image is shown after each wrong code (5 attempts, then 1 minute wait).</p>
-          <button class="btn ghost small" id="captchaTemplate">🔐 Load verification template</button>
-          <label class="switch"><input type="checkbox" data-bind="captcha.enabled" /><span class="track"></span>Add a "Verify" (captcha) button</label>
+          <p class="hint">Poste un bouton <b>Verify</b>. Le membre qui clique reçoit une image captcha (que lui seul voit), tape le code et reçoit le rôle choisi. Une nouvelle image s'affiche après chaque mauvais code (5 essais, puis 1 minute d'attente).</p>
+          <button class="btn ghost small" id="captchaTemplate">🔐 Charger le modèle de vérification</button>
+          <label class="switch"><input type="checkbox" data-bind="captcha.enabled" /><span class="track"></span>Ajouter un bouton « Verify » (captcha)</label>
           <div id="captchaFields">
-            <label for="captchaRole">Role given after verification</label>
+            <label for="captchaRole">Rôle donné après la vérification</label>
             <select id="captchaRole" data-bind="captcha.roleId"></select>
-            <label for="captchaLabel">Button label</label>
+            <label for="captchaLabel">Texte du bouton</label>
             <input id="captchaLabel" data-bind="captcha.label" maxlength="80" />
           </div>
         </div>
@@ -270,19 +270,19 @@
 
       <div class="sendbar">
         <select id="channel"></select>
-        <button class="btn" id="sendBtn">Send <span class="kbd" style="color:#fff9">Ctrl+↵</span></button>
+        <button class="btn" id="sendBtn">Envoyer <span class="kbd" style="color:#fff9">Ctrl+↵</span></button>
       </div>
     </section>
 
     <!-- Preview + history -->
     <div class="side">
       <section class="card">
-        <div class="card-head"><h2>👁️ Preview</h2><div class="spacer"></div><span class="kbd" id="previewChannel"></span></div>
+        <div class="card-head"><h2>👁️ Aperçu</h2><div class="spacer"></div><span class="kbd" id="previewChannel"></span></div>
         <div class="card-body" style="padding-top:18px">
           <div class="dc">
             <img class="av" id="pAvatar" alt="" />
             <div class="msg">
-              <span class="name" id="pName">Bot</span><span class="apptag">APP</span><span class="time">Today</span>
+              <span class="name" id="pName">Bot</span><span class="apptag">APP</span><span class="time">Aujourd'hui</span>
               <div class="content md" id="pContent"></div>
               <div id="pEmbed"></div>
               <div class="dc-buttons" id="pButtons"></div>
@@ -292,31 +292,32 @@
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>🕘 Recently sent</h2></div>
+        <div class="card-head"><h2>🕘 Envoyés récemment</h2></div>
         <div class="card-body" style="padding-top:14px"><div class="hist" id="history"></div></div>
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>🎮 Roblox game</h2><div class="spacer"></div><span class="kbd" id="rbxLive">…</span></div>
+        <div class="card-head"><h2>🎮 Jeu Roblox</h2><div class="spacer"></div><span class="kbd" id="rbxLive">…</span></div>
         <div class="card-body" style="padding-top:14px">
-          <p class="hint" id="rbxInfo">Loading…</p>
+          <p class="hint" id="rbxInfo">Chargement…</p>
 
-          <label class="switch"><input type="checkbox" id="rbxStatusOn" /><span class="track"></span>Show the player count in the bot status</label>
+          <label class="switch"><input type="checkbox" id="rbxStatusOn" /><span class="track"></span>Afficher le nombre de joueurs dans le statut du bot</label>
           <input id="rbxStatusText" maxlength="128" placeholder="{players} playing Data Center" />
 
-          <label class="switch"><input type="checkbox" id="rbxCounterOn" /><span class="track"></span>Rename a channel with the player count</label>
+          <label class="switch"><input type="checkbox" id="rbxCounterOn" /><span class="track"></span>Salon vocal avec le nombre de joueurs en jeu</label>
           <select id="rbxCounterCh"></select>
-          <input id="rbxCounterText" maxlength="100" placeholder="🟢 Playing: {players}" style="margin-top:6px" />
-          <p class="hint">Discord lets a channel be renamed only twice every 10 minutes: it updates every 6 min. A voice channel nobody can join works best.</p>
+          <input id="rbxCounterText" maxlength="100" placeholder="🎮 Players in game: {players}" style="margin-top:6px" />
+          <p class="hint">Choisis un salon vocal : son nom devient « 🎮 Players in game: 109 ». Il change toutes les 6 min (Discord bloque au-delà de 2 changements par 10 min). Retire « Se connecter » à @everyone sur ce salon pour que personne n'y entre.</p>
 
-          <label class="switch"><input type="checkbox" id="rbxBoardOn" /><span class="track"></span>Live leaderboard message (updates every 5 min)</label>
+          <label class="switch"><input type="checkbox" id="rbxBoardOn" /><span class="track"></span>Message de classement en direct (mis à jour toutes les 5 min)</label>
           <select id="rbxBoardCh"></select>
-          <div class="chips" id="rbxBoards"></div>
-          <label for="rbxSize">Players shown</label>
+          <label for="rbxSort">Trier par</label>
+          <select id="rbxSort"></select>
+          <label for="rbxSize">Nombre de joueurs affichés</label>
           <input id="rbxSize" type="number" min="3" max="25" value="10" />
 
-          <p class="hint">Use <b>{players}</b> and <b>{visits}</b> in the texts.</p>
-          <button class="btn" id="rbxSave" style="margin-top:10px">Save</button>
+          <p class="hint">Dans les textes : <b>{players}</b> = joueurs connectés, <b>{visits}</b> = visites. Le tableau montre le pseudo et tous les scores (Argent, XP, Réputation, Clients).</p>
+          <button class="btn" id="rbxSave" style="margin-top:10px">Enregistrer</button>
           <p class="hint" id="rbxError" style="color:#ff5c6c"></p>
         </div>
       </section>
@@ -358,9 +359,9 @@ function toast(html, type = 'ok') {
 
 function ago(ts) {
   const s = Math.floor((Date.now() - ts) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  if (s < 60) return 'à l\'instant';
+  if (s < 3600) return 'il y a ' + Math.floor(s / 60) + ' min';
+  if (s < 86400) return 'il y a ' + Math.floor(s / 3600) + ' h';
   return new Date(ts).toLocaleDateString();
 }
 
@@ -406,15 +407,15 @@ async function load() {
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
 
     $('#guildName').textContent = info.guild.name;
-    $('#guildSub').textContent = `${info.guild.members.toLocaleString()} members · ${info.channels.length} channels`;
+    $('#guildSub').textContent = `${info.guild.members.toLocaleString('fr-FR')} membres · ${info.channels.length} salons`;
     if (info.guild.icon) $('#guildIcon').src = info.guild.icon; else $('#guildIcon').classList.add('hidden');
     $('#botAvatar').src = $('#pAvatar').src = info.bot.avatar;
     $('#pName').textContent = info.bot.name;
     $('#botStatus').textContent = `${info.bot.name} · ${info.bot.ping} ms`;
 
     // Channel selects
-    const sel = $('#channel'); sel.innerHTML = '<option value="">Choose a channel…</option>';
-    const chIns = $('#channelInsert'); chIns.innerHTML = '<option value=""># Link a channel…</option>';
+    const sel = $('#channel'); sel.innerHTML = '<option value="">Choisis un salon…</option>';
+    const chIns = $('#channelInsert'); chIns.innerHTML = '<option value=""># Lien vers un salon…</option>';
     const groups = {};
     for (const c of info.channels) {
       if (!groups[c.category]) {
@@ -427,9 +428,9 @@ async function load() {
     const last = store.get('lastChannel');
     if (last && info.channels.some((c) => c.id === last)) sel.value = last;
 
-    const roleIns = $('#roleInsert'); roleIns.innerHTML = '<option value="">@ Mention a role…</option>';
+    const roleIns = $('#roleInsert'); roleIns.innerHTML = '<option value="">@ Mentionner un rôle…</option>';
     for (const r of info.roles) roleIns.appendChild(new Option('@' + r.name, r.id));
-    const cRole = $('#captchaRole'); cRole.innerHTML = '<option value="">Choose a role…</option>';
+    const cRole = $('#captchaRole'); cRole.innerHTML = '<option value="">Choisis un rôle…</option>';
     for (const r of info.roles) cRole.appendChild(new Option('@' + r.name, r.id));
 
     renderHistory(info.history);
@@ -446,28 +447,28 @@ async function load() {
 function renderHistory(list) {
   $('#history').innerHTML = list?.length
     ? list.map((h) => `<a href="${esc(h.url)}" target="_blank" rel="noopener"><span class="ch">#${esc(h.channel)}</span><span class="pv">${esc(h.preview)}</span><span class="when">${ago(h.at)}</span></a>`).join('')
-    : '<div class="empty">Nothing sent yet.</div>';
+    : '<div class="empty">Rien d\'envoyé pour l\'instant.</div>';
 }
 
 function renderLists() {
   $('#fieldList').innerHTML = state.embed.fields.map((f, n) => `
     <div class="list-item">
-      <div class="head">Field ${n + 1}
-        <label class="switch" style="margin:0 0 0 auto;text-transform:none;letter-spacing:0;font-size:12px"><input type="checkbox" data-field="${n}" data-key="inline" ${f.inline ? 'checked' : ''}/><span class="track"></span>Inline</label>
-        <button class="x" data-del-field="${n}" title="Remove">✕</button></div>
-      <input data-field="${n}" data-key="name" maxlength="256" placeholder="Name" value="${esc(f.name)}" />
-      <textarea data-field="${n}" data-key="value" maxlength="1024" rows="2" placeholder="Value">${esc(f.value)}</textarea>
-    </div>`).join('') || '<div class="empty">No fields.</div>';
+      <div class="head">Champ ${n + 1}
+        <label class="switch" style="margin:0 0 0 auto;text-transform:none;letter-spacing:0;font-size:12px"><input type="checkbox" data-field="${n}" data-key="inline" ${f.inline ? 'checked' : ''}/><span class="track"></span>Côte à côte</label>
+        <button class="x" data-del-field="${n}" title="Supprimer">✕</button></div>
+      <input data-field="${n}" data-key="name" maxlength="256" placeholder="Nom" value="${esc(f.name)}" />
+      <textarea data-field="${n}" data-key="value" maxlength="1024" rows="2" placeholder="Valeur">${esc(f.value)}</textarea>
+    </div>`).join('') || '<div class="empty">Aucun champ.</div>';
   $('#addField').classList.toggle('hidden', state.embed.fields.length >= 25);
 
   $('#buttonList').innerHTML = state.buttons.map((b, n) => `
     <div class="list-item">
-      <div class="head">Button ${n + 1}<button class="x" data-del-button="${n}" title="Remove">✕</button></div>
+      <div class="head">Bouton ${n + 1}<button class="x" data-del-button="${n}" title="Supprimer">✕</button></div>
       <div class="row2">
-        <input data-button="${n}" data-key="label" maxlength="80" placeholder="Label (e.g. 🎮 Play now)" value="${esc(b.label)}" />
+        <input data-button="${n}" data-key="label" maxlength="80" placeholder="Texte (ex. 🎮 Play now)" value="${esc(b.label)}" />
         <input data-button="${n}" data-key="url" placeholder="https://www.roblox.com/games/..." value="${esc(b.url)}" />
       </div>
-    </div>`).join('') || '<div class="empty">No buttons. Link buttons open a website (like your Roblox game).</div>';
+    </div>`).join('') || '<div class="empty">Aucun bouton. Un bouton de lien ouvre un site (comme ton jeu Roblox).</div>';
   $('#addButton').classList.toggle('hidden', state.buttons.length >= 5);
 
   $('#swatches').innerHTML = COLORS.map((c) => `<button class="swatch ${c === state.embed.color ? 'on' : ''}" style="background:${c}" data-color="${c}" title="${c}"></button>`).join('') +
@@ -477,7 +478,7 @@ function renderLists() {
 function embedHtml(e) {
   const fields = e.fields.filter((f) => f.name.trim() && f.value.trim());
   const has = e.author || e.title || e.description || fields.length || isUrl(e.image);
-  if (!has) return '<div class="embed" style="border-left-color:' + esc(e.color) + '"><div class="e-desc" style="color:#949ba4">Empty embed — add a title or description.</div></div>';
+  if (!has) return '<div class="embed" style="border-left-color:' + esc(e.color) + '"><div class="e-desc" style="color:#949ba4">Embed vide : ajoute un titre ou une description.</div></div>';
   let h = `<div class="embed" style="border-left-color:${esc(e.color)}">`;
   if (isUrl(e.thumbnail)) h += `<img class="thumb" src="${esc(e.thumbnail)}" alt="" />`;
   if (e.author) h += `<div class="e-author">${isUrl(e.authorIcon) ? `<img src="${esc(e.authorIcon)}" alt="" />` : ''}${esc(e.author)}</div>`;
@@ -485,7 +486,7 @@ function embedHtml(e) {
   if (e.description) h += `<div class="e-desc md">${md(e.description)}</div>`;
   if (fields.length) h += '<div class="e-fields">' + fields.map((f) => `<div class="e-field ${f.inline ? '' : 'full'}"><div class="fn md">${md(f.name)}</div><div class="fv md">${md(f.value)}</div></div>`).join('') + '</div>';
   if (isUrl(e.image)) h += `<img class="e-image" src="${esc(e.image)}" alt="" />`;
-  if (e.footer || e.timestamp) h += `<div class="e-footer">${esc(e.footer)}${e.footer && e.timestamp ? ' • ' : ''}${e.timestamp ? 'Today at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</div>`;
+  if (e.footer || e.timestamp) h += `<div class="e-footer">${esc(e.footer)}${e.footer && e.timestamp ? ' • ' : ''}${e.timestamp ? 'Aujourd\'hui à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>`;
   return h + '</div>';
 }
 
@@ -545,11 +546,12 @@ document.addEventListener('click', (ev) => {
 
 /* ---------- Roblox game ---------- */
 let rbx = null;
-function fillChannels(sel, list, onlyText) {
-  const cur = sel.value; sel.innerHTML = '<option value="">Choose a channel…</option>';
+function fillChannels(sel, list, onlyText, onlyVoice) {
+  const cur = sel.value; sel.innerHTML = '<option value="">Choisis un salon…</option>';
   const groups = {};
   for (const c of list) {
     if (onlyText && c.voice) continue;
+    if (onlyVoice && !c.voice) continue;
     if (!groups[c.category]) { groups[c.category] = document.createElement('optgroup'); groups[c.category].label = c.category; sel.appendChild(groups[c.category]); }
     groups[c.category].appendChild(new Option((c.voice ? '🔊 ' : '# ') + c.name, c.id));
   }
@@ -558,17 +560,18 @@ function fillChannels(sel, list, onlyText) {
 function showRoblox(r) {
   rbx = r; const s = r.settings;
   const g = r.game || {};
-  $('#rbxLive').textContent = g.error ? 'offline' : `🟢 ${g.playing.toLocaleString()} playing`;
+  $('#rbxLive').textContent = g.error ? 'hors ligne' : `🟢 ${g.playing.toLocaleString('fr-FR')} en jeu`;
   $('#rbxInfo').innerHTML = g.error
-    ? `Can't reach the game: ${esc(g.error)}`
-    : `<b>${esc(g.name)}</b> · ${g.visits.toLocaleString()} visits · universe ${esc(r.universe)}` +
-      (r.hasKey ? '' : '<br>⚠️ No <b>ROBLOX_API_KEY</b> variable: the leaderboard can\'t be read.');
-  fillChannels($('#rbxCounterCh'), r.channels, false);
+    ? `Impossible de joindre le jeu : ${esc(g.error)}`
+    : `<b>${esc(g.name)}</b> · ${g.visits.toLocaleString('fr-FR')} visites · univers ${esc(r.universe)}` +
+      (r.hasKey ? '' : '<br>⚠️ Pas de variable <b>ROBLOX_API_KEY</b> : le classement ne peut pas être lu.');
+  fillChannels($('#rbxCounterCh'), r.channels, false, true);
   fillChannels($('#rbxBoardCh'), r.channels, true);
   $('#rbxStatusOn').checked = s.status.enabled; $('#rbxStatusText').value = s.status.text;
   $('#rbxCounterOn').checked = s.counter.enabled; $('#rbxCounterCh').value = s.counter.channelId; $('#rbxCounterText').value = s.counter.text;
   $('#rbxBoardOn').checked = s.board.enabled; $('#rbxBoardCh').value = s.board.channelId; $('#rbxSize').value = s.board.size;
-  $('#rbxBoards').innerHTML = r.boards.map((b) => `<label class="chip"><input type="checkbox" data-rbx-board="${b.id}" ${s.board.boards.includes(b.id) ? 'checked' : ''}/> ${b.icon} ${esc(b.name)}</label>`).join('');
+  $('#rbxSort').innerHTML = r.boards.map((b) => `<option value="${b.id}">${b.icon} ${esc(b.name)}</option>`).join('');
+  $('#rbxSort').value = s.board.sort;
   $('#rbxError').textContent = r.lastError || '';
 }
 async function loadRoblox() {
@@ -579,14 +582,14 @@ $('#rbxSave').addEventListener('click', async () => {
     status: { enabled: $('#rbxStatusOn').checked, text: $('#rbxStatusText').value },
     counter: { enabled: $('#rbxCounterOn').checked, channelId: $('#rbxCounterCh').value, text: $('#rbxCounterText').value },
     board: { enabled: $('#rbxBoardOn').checked, channelId: $('#rbxBoardCh').value, size: +$('#rbxSize').value,
-      boards: $$('[data-rbx-board]').filter((x) => x.checked).map((x) => x.dataset.rbxBoard) },
+      sort: $('#rbxSort').value },
   };
   const btn = $('#rbxSave'); btn.disabled = true;
-  try { showRoblox(await api('/api/roblox', body)); toast('Saved ✅'); }
+  try { showRoblox(await api('/api/roblox', body)); toast('Enregistré ✅'); }
   catch (e) { toast(esc(e.message), 'err'); }
   finally { btn.disabled = false; }
 });
-setInterval(() => { if (rbx && !$('#app').classList.contains('hidden')) api('/api/roblox').then((r) => { $('#rbxLive').textContent = r.game?.error ? 'offline' : `🟢 ${r.game.playing.toLocaleString()} playing`; }).catch(() => {}); }, 60000);
+setInterval(() => { if (rbx && !$('#app').classList.contains('hidden')) api('/api/roblox').then((r) => { $('#rbxLive').textContent = r.game?.error ? 'hors ligne' : `🟢 ${r.game.playing.toLocaleString('fr-FR')} en jeu`; }).catch(() => {}); }, 60000);
 
 function insertText(text) {
   const ta = $('#content');
@@ -616,7 +619,7 @@ const RULES = [
 
 $('#rulesTemplate').onclick = () => {
   const hasEmbed = state.useEmbed && (state.embed.title || state.embed.description);
-  if (hasEmbed && !confirm('Replace the current embed with the rules template?')) return;
+  if (hasEmbed && !confirm('Remplacer l\'embed actuel par le modèle de règlement ?')) return;
   state.useEmbed = true;
   Object.assign(state.embed, {
     color: '#7c5cff', author: info?.guild.name || 'Fivefold Studio', authorIcon: info?.guild.icon || '',
@@ -624,11 +627,11 @@ $('#rulesTemplate').onclick = () => {
     footer: 'Please read and follow these rules.', timestamp: false,
   });
   syncInputs();
-  toast('Rules template loaded — choose a channel');
+  toast('Modèle de règlement chargé : choisis un salon');
 };
 $('#captchaTemplate').onclick = () => {
   const hasEmbed = state.useEmbed && (state.embed.title || state.embed.description);
-  if (hasEmbed && !confirm('Replace the current embed with the verification template?')) return;
+  if (hasEmbed && !confirm('Remplacer l\'embed actuel par le modèle de vérification ?')) return;
   state.useEmbed = true;
   Object.assign(state.embed, {
     color: '#7c5cff', author: info?.guild.name || 'Fivefold Studio', authorIcon: info?.guild.icon || '',
@@ -640,9 +643,9 @@ $('#captchaTemplate').onclick = () => {
   });
   state.captcha.enabled = true;
   syncInputs();
-  toast('Verification template loaded — choose the role, then a channel');
+  toast('Modèle de vérification chargé : choisis le rôle, puis un salon');
 };
-$('#resetBtn').onclick = () => { if (confirm('Clear the whole message?')) { state = blank(); syncInputs(); } };
+$('#resetBtn').onclick = () => { if (confirm('Effacer tout le message ?')) { state = blank(); syncInputs(); } };
 $('#logoutBtn').onclick = () => { try { sessionStorage.removeItem('pw'); } catch {} location.reload(); };
 $('#loginBtn').onclick = () => { password = $('#pw').value; load(); };
 $('#pw').addEventListener('keydown', (e) => e.key === 'Enter' && $('#loginBtn').click());
@@ -651,14 +654,14 @@ $('#sendBtn').onclick = send;
 
 async function send() {
   const channelId = $('#channel').value;
-  if (!channelId) return toast('Choose a channel first', 'err');
-  if (state.captcha.enabled && !state.captcha.roleId) return toast('Choose the role for the Verify button (Captcha tab)', 'err');
+  if (!channelId) return toast('Choisis d\'abord un salon', 'err');
+  if (state.captcha.enabled && !state.captcha.roleId) return toast('Choisis le rôle du bouton Verify (onglet Captcha)', 'err');
   const btn = $('#sendBtn'); btn.disabled = true;
   try {
     const body = { channelId, content: state.content, buttons: state.buttons, captcha: state.captcha };
     if (state.useEmbed) body.embed = state.embed;
     const res = await api('/api/send', body);
-    toast(`Message sent! ✅ <a href="${esc(res.url)}" target="_blank" rel="noopener">Open</a>`);
+    toast(`Message envoyé ! ✅ <a href="${esc(res.url)}" target="_blank" rel="noopener">Ouvrir</a>`);
     renderHistory(res.history);
   } catch (e) {
     toast(esc(e.message), 'err');

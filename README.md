@@ -61,8 +61,8 @@ Le rôle du bot doit être **au-dessus** de ce rôle.
 
 Tout se règle dans le panel, sans commande :
 - **Statut du bot** avec le nombre de joueurs en direct (mis à jour chaque minute).
-- **Salon renommé** avec le nombre de joueurs (toutes les 6 min, limite de Discord). Un salon vocal fermé marche bien.
-- **Classement en direct** : le bot poste un message dans le salon choisi et le modifie toutes les 5 min (Argent, XP, Réputation, Clients).
+- **Salon vocal** renommé « 🎮 Players in game: 109 » (toutes les 6 min, limite de Discord).
+- **Classement en direct** : le bot poste un message dans le salon choisi et le modifie toutes les 5 min (tableau : pseudo + Argent, XP, Réputation, Clients, trié au choix).
 
 Textes : `{players}` = joueurs connectés, `{visits}` = visites.
 Le nombre de joueurs ne demande aucune clé. Le classement demande la variable `ROBLOX_API_KEY` :

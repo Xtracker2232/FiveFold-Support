@@ -73,9 +73,9 @@ function buildButtons(list, extra = []) {
 function buildRoleButton(guild, opts, { prefix, name, defaultLabel }) {
   if (!opts?.enabled) return { button: null };
   const role = guild.roles.cache.get(String(opts.roleId));
-  if (!role || role.managed || role.id === guild.id) return { error: `Pick a valid role for the "${name}" button` };
+  if (!role || role.managed || role.id === guild.id) return { error: `Choisis un rôle valide pour le bouton « ${name} »` };
   if (role.position >= guild.members.me.roles.highest.position) {
-    return { error: `Move the bot's role above "${role.name}" in Server Settings → Roles, or it can't give it` };
+    return { error: `Place le rôle du bot au-dessus de « ${role.name} » dans Paramètres du serveur → Rôles, sinon il ne peut pas le donner` };
   }
   const button = new ButtonBuilder()
     .setCustomId(`${prefix}:${role.id}`)
@@ -99,7 +99,7 @@ module.exports = function startPanel(client) {
   app.use(express.static(path.join(__dirname, 'public')));
 
   app.use('/api', (req, res, next) => {
-    if (!checkPassword(req.get('x-panel-password'))) return res.status(401).json({ error: 'Wrong password' });
+    if (!checkPassword(req.get('x-panel-password'))) return res.status(401).json({ error: 'Mot de passe incorrect' });
     next();
   });
 
@@ -107,7 +107,7 @@ module.exports = function startPanel(client) {
 
   app.get('/api/info', (req, res) => {
     const guild = getGuild();
-    if (!guild) return res.status(500).json({ error: 'Bot is not in the configured server (GUILD_ID)' });
+    if (!guild) return res.status(500).json({ error: 'Le bot n\'est pas sur le serveur choisi (GUILD_ID)' });
     const me = guild.members.me;
 
     const channels = guild.channels.cache
@@ -120,7 +120,7 @@ module.exports = function startPanel(client) {
       .map((c) => ({
         id: c.id,
         name: c.name,
-        category: c.parent?.name ?? 'No category',
+        category: c.parent?.name ?? 'Sans catégorie',
         announcement: c.type === ChannelType.GuildAnnouncement,
       }));
 
@@ -142,7 +142,7 @@ module.exports = function startPanel(client) {
     const { channelId, content, embed, buttons, captcha } = req.body ?? {};
     const guild = getGuild();
     const channel = guild?.channels.cache.get(channelId);
-    if (!channel?.isTextBased()) return res.status(400).json({ error: 'Pick a valid channel' });
+    if (!channel?.isTextBased()) return res.status(400).json({ error: 'Choisis un salon valide' });
     const { button: captchaButton, error: captchaError } = buildCaptchaButton(guild, captcha);
     if (captchaError) return res.status(400).json({ error: captchaError });
 
@@ -153,7 +153,7 @@ module.exports = function startPanel(client) {
     if (builtEmbed) payload.embeds = [builtEmbed];
     payload.components = buildButtons(buttons, [captchaButton]);
 
-    if (!payload.content && !payload.embeds) return res.status(400).json({ error: 'The message is empty' });
+    if (!payload.content && !payload.embeds) return res.status(400).json({ error: 'Le message est vide' });
 
     try {
       const msg = await channel.send(payload);

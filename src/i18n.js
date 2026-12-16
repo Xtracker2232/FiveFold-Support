@@ -3,6 +3,7 @@
 const TEXTS = {
   en: {
     callStaff: 'Call a staff member',
+    closeAsk: 'Is everything solved? Can I close this ticket?',
     cooldown: 'Please wait {min} min before opening a new ticket.',
     dailyTickets: 'You can open {n} tickets per day. Try again in {h} h.',
     dailyAi: 'You have reached today\'s limit of automatic answers. A staff member will read your ticket.',
@@ -17,6 +18,7 @@ const TEXTS = {
   },
   fr: {
     callStaff: 'Appeler un staff',
+    closeAsk: 'Tout est réglé ? Je peux fermer ce ticket ?',
     cooldown: 'Attends {min} min avant d\'ouvrir un nouveau ticket.',
     dailyTickets: 'Tu peux ouvrir {n} tickets par jour. Réessaie dans {h} h.',
     dailyAi: 'Tu as atteint la limite de réponses automatiques pour aujourd\'hui. Un membre du staff lira ton ticket.',
@@ -31,6 +33,7 @@ const TEXTS = {
   },
   ru: {
     callStaff: 'Позвать персонал',
+    closeAsk: 'Всё решено? Можно закрыть этот тикет?',
     cooldown: 'Подожди {min} мин, прежде чем открыть новый тикет.',
     dailyTickets: 'Можно открыть {n} тикетов в день. Попробуй снова через {h} ч.',
     dailyAi: 'Ты достиг дневного лимита автоматических ответов. Персонал прочитает твой тикет.',
@@ -45,6 +48,7 @@ const TEXTS = {
   },
   uk: {
     callStaff: 'Покликати персонал',
+    closeAsk: 'Усе вирішено? Можна закрити цей тікет?',
     cooldown: 'Зачекай {min} хв, перш ніж відкрити новий тікет.',
     dailyTickets: 'Можна відкрити {n} тікетів на день. Спробуй знову через {h} год.',
     dailyAi: 'Ти досяг денного ліміту автоматичних відповідей. Персонал прочитає твій тікет.',
@@ -59,6 +63,7 @@ const TEXTS = {
   },
   es: {
     callStaff: 'Llamar al staff',
+    closeAsk: '¿Está todo resuelto? ¿Puedo cerrar este ticket?',
     cooldown: 'Espera {min} min antes de abrir un nuevo ticket.',
     dailyTickets: 'Puedes abrir {n} tickets al día. Inténtalo de nuevo en {h} h.',
     dailyAi: 'Has alcanzado el límite de respuestas automáticas de hoy. Un miembro del staff leerá tu ticket.',
@@ -73,6 +78,7 @@ const TEXTS = {
   },
   pt: {
     callStaff: 'Chamar a staff',
+    closeAsk: 'Está tudo resolvido? Posso fechar este ticket?',
     cooldown: 'Espera {min} min antes de abrir um novo ticket.',
     dailyTickets: 'Podes abrir {n} tickets por dia. Tenta de novo daqui a {h} h.',
     dailyAi: 'Atingiste o limite de respostas automáticas de hoje. Um membro da staff vai ler o teu ticket.',
@@ -87,6 +93,7 @@ const TEXTS = {
   },
   de: {
     callStaff: 'Staff rufen',
+    closeAsk: 'Ist alles gelöst? Darf ich dieses Ticket schließen?',
     cooldown: 'Warte {min} Min., bevor du ein neues Ticket öffnest.',
     dailyTickets: 'Du kannst {n} Tickets pro Tag öffnen. Versuche es in {h} Std. erneut.',
     dailyAi: 'Du hast das heutige Limit an automatischen Antworten erreicht. Ein Teammitglied liest dein Ticket.',
@@ -101,6 +108,7 @@ const TEXTS = {
   },
   it: {
     callStaff: 'Chiama lo staff',
+    closeAsk: 'È tutto risolto? Posso chiudere questo ticket?',
     cooldown: 'Aspetta {min} min prima di aprire un nuovo ticket.',
     dailyTickets: 'Puoi aprire {n} ticket al giorno. Riprova tra {h} h.',
     dailyAi: 'Hai raggiunto il limite di risposte automatiche di oggi. Un membro dello staff leggerà il tuo ticket.',
@@ -115,6 +123,7 @@ const TEXTS = {
   },
   tr: {
     callStaff: 'Yetkili çağır',
+    closeAsk: 'Her şey çözüldü mü? Bu bileti kapatabilir miyim?',
     cooldown: 'Yeni bir bilet açmadan önce {min} dk bekle.',
     dailyTickets: 'Günde {n} bilet açabilirsin. {h} saat sonra tekrar dene.',
     dailyAi: 'Bugünkü otomatik cevap sınırına ulaştın. Bir yetkili biletini okuyacak.',
@@ -129,6 +138,7 @@ const TEXTS = {
   },
   pl: {
     callStaff: 'Wezwij administrację',
+    closeAsk: 'Wszystko rozwiązane? Mogę zamknąć to zgłoszenie?',
     cooldown: 'Poczekaj {min} min, zanim otworzysz nowe zgłoszenie.',
     dailyTickets: 'Możesz otworzyć {n} zgłoszeń dziennie. Spróbuj ponownie za {h} godz.',
     dailyAi: 'Osiągnięto dzisiejszy limit automatycznych odpowiedzi. Ktoś z ekipy przeczyta twoje zgłoszenie.',
@@ -143,6 +153,7 @@ const TEXTS = {
   },
   nl: {
     callStaff: 'Staff roepen',
+    closeAsk: 'Is alles opgelost? Mag ik dit ticket sluiten?',
     cooldown: 'Wacht {min} min voordat je een nieuw ticket opent.',
     dailyTickets: 'Je kunt {n} tickets per dag openen. Probeer het over {h} u opnieuw.',
     dailyAi: 'Je hebt de limiet van automatische antwoorden voor vandaag bereikt. Een stafflid leest je ticket.',

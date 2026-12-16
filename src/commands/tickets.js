@@ -408,4 +408,4 @@ async function closeFromPanel(guild, channelId) {
   await closeTicket(channel, 'the web panel');
 }
 
-module.exports = { commands, components, ticketInfo, TYPES, panelInfo, update, postPanel, closeFromPanel };
+module.exports = { commands, components, ticketInfo, TYPES, closeTicket, panelInfo, update, postPanel, closeFromPanel };

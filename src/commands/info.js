@@ -3,7 +3,7 @@ const { getWarns } = require('../utils');
 const config = require('../config');
 
 const modNames = new Set(require('./moderation').map((c) => c.data.name));
-const isStaffCmd = (c) => modNames.has(c.name) || c.defaultMemberPermissions !== null;
+const isStaffCmd = (c) => modNames.has(c.name) || c.name === 'panel-code' || c.defaultMemberPermissions !== null;
 
 const ts = (date, style = 'D') => `<t:${Math.floor(new Date(date).getTime() / 1000)}:${style}>`;
 

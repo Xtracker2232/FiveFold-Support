@@ -3,6 +3,7 @@
 // (the part before ":" — e.g. "rules_accept:123" is handled by "rules_accept").
 const modules = [
   { commands: require('./moderation') },
+  { commands: require('./panel') },
   require('./community'),
   require('./tickets'),
   require('./info'),

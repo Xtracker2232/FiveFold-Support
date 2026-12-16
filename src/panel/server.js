@@ -14,6 +14,7 @@ const roblox = require('../roblox');
 const ai = require('../ai');
 const tickets = require('../commands/tickets');
 const serverSettings = require('../serverSettings');
+const panelCode = require('../panelCode');
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const checkPassword = (given) => crypto.timingSafeEqual(hash(given ?? ''), hash(config.panel.password));
@@ -217,36 +218,46 @@ module.exports = function startPanel(client) {
     return { ok: true };
   }));
 
-  // AI answers in tickets: only for AI_ADMIN_ID (a user, or a role), who logs in with a code sent by DM
-  const aiTokens = new Map(); // token -> expiry
-  let aiCode = null; // { code, until, tries }
+  // AI answers in tickets: only for AI_ADMIN_ID (a user, or a role), who unlocks the card with a one-time code
+  // received by DM here, or with the /panel-code command on Discord (private reply, no DM needed)
+  const slash = ' Tu peux aussi taper /panel-code sur Discord : le code s\'affiche juste pour toi.';
   app.post('/api/ai/login', async (req, res) => {
     try {
       const guild = getGuild();
       const id = config.aiAdminId;
       const role = guild?.roles.cache.get(id);
-      const users = role ? [...(await guild.members.fetch()).filter((m) => m.roles.cache.has(id)).values()].map((m) => m.user) : [await client.users.fetch(id)];
-      aiCode = { code: String(crypto.randomInt(100000, 1000000)), until: Date.now() + 5 * 60_000, tries: 0 };
-      const sent = await Promise.allSettled(users.map((u) => u.send(`🔐 Code pour gérer l'IA des tickets dans le panel : **${aiCode.code}** (valable 5 min). Si ce n'est pas toi, ignore ce message.`)));
-      if (!sent.some((r) => r.status === 'fulfilled')) throw new Error('Impossible d\'envoyer le DM : ouvre tes messages privés pour ce serveur');
+      let users;
+      if (role) {
+        users = [...(await guild.members.fetch()).filter((m) => m.roles.cache.has(id)).values()].map((m) => m.user);
+        if (!users.length) throw new Error(`Personne n'a le rôle « ${role.name} » (AI_ADMIN_ID).` + slash);
+      } else {
+        const user = await client.users.fetch(id).catch(() => null);
+        if (!user) throw new Error(`AI_ADMIN_ID (${id}) n'est ni un compte Discord ni un rôle du serveur. Vérifie la variable sur Railway.`);
+        users = [user];
+      }
+      const code = panelCode.newCode();
+      const text = `🔐 Code pour gérer l'IA des tickets dans le panel : **${code}** (valable 5 min). Si ce n'est pas toi, ignore ce message.`;
+      const sent = await Promise.allSettled(users.map((u) => u.send(text)));
+      const failed = sent.filter((r) => r.status === 'rejected');
+      if (failed.length === sent.length) {
+        const why = failed[0].reason?.message || 'erreur inconnue';
+        console.error('🔐 Panel code DM failed:', why);
+        throw new Error(`Discord refuse le DM (${why}).` + slash);
+      }
       res.json({ ok: true });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
   });
   app.post('/api/ai/verify', (req, res) => {
-    const given = String(req.body?.code ?? '').trim();
-    if (!aiCode || Date.now() > aiCode.until || aiCode.tries >= 5) return res.status(400).json({ error: 'Code expiré, demandes-en un nouveau' });
-    aiCode.tries++;
-    if (!crypto.timingSafeEqual(hash(given), hash(aiCode.code))) return res.status(400).json({ error: 'Code incorrect' });
-    aiCode = null;
-    const token = crypto.randomBytes(32).toString('hex');
-    aiTokens.set(token, Date.now() + 7 * 24 * 3600_000);
-    res.json({ token });
+    try {
+      res.json({ token: panelCode.verify(req.body?.code) });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   });
   app.use('/api/ai', (req, res, next) => {
-    const until = aiTokens.get(req.get('x-ai-token'));
-    if (!until || Date.now() > until) return res.status(403).json({ error: 'locked' });
+    if (!panelCode.valid(req.get('x-ai-token'))) return res.status(403).json({ error: 'locked' });
     next();
   });
   app.get('/api/ai', (req, res) => res.json(ai.panelInfo()));

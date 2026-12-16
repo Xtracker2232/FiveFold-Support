@@ -76,7 +76,7 @@ function commandDenied(member, cmd) {
   if (!member || member.permissions.has(PermissionFlagsBits.ManageGuild)) return null;
   const isMod = member.roles.cache.has(config.modRoleId);
   if (cmd.mod) return isMod ? null : 'Only moderators can use this command.';
-  if (!isMod && member.roles.cache.has(config.memberRoleId)) return 'You are not allowed to use bot commands.';
+  if (!cmd.open && !isMod && member.roles.cache.has(config.memberRoleId)) return 'You are not allowed to use bot commands.';
   return null;
 }
 

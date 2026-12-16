@@ -11,7 +11,7 @@ const modules = [
   { components: require('../ai').components },
 ];
 
-const commands = modules.flatMap((m) => m.commands);
+const commands = modules.flatMap((m) => m.commands ?? []);
 const components = Object.assign({}, ...modules.map((m) => m.components ?? {}));
 
 module.exports = { commands, components };

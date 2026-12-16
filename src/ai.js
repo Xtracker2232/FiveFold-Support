@@ -238,10 +238,12 @@ async function reply(channel, info) {
 }
 
 // ---------- staff mention: a staff member or mod writes @bot anywhere, the bot answers right there ----------
-const isTeam = (member) => Boolean(member && (isStaff(member) || (config.modRoleId && member.roles.cache.has(config.modRoleId))));
+const isTeam = (member) =>
+  Boolean(member && (member.id === config.aiAdminId || isStaff(member) || (config.modRoleId && member.roles.cache.has(config.modRoleId))));
 const mentionsMe = (message) => {
   const me = message.client.user.id;
-  return message.mentions.users.has(me) || message.mentions.roles.some((r) => r.tags?.botId === me);
+  const myRole = message.guild.members.me?.roles.botRole?.id;
+  return message.mentions.users.has(me) || message.mentions.roles.some((r) => r.tags?.botId === me || r.id === myRole);
 };
 function staffPrompt(guildName) {
   return `You are the support assistant of the Discord server "${guildName}" (Fivefold Studio, a Roblox game studio).
@@ -286,11 +288,24 @@ const pending = new Map(); // channelId -> timeout
 const busy = new Set();
 function onMessage(message) {
   if (message.author.bot || !message.guild || message.guild.id !== config.guildId) return;
-  if (anthropic && settings.knowledge.trim() && mentionsMe(message) && isTeam(message.member)) {
-    return staffAnswer(message).catch((e) => {
-      lastError = e.message;
-      console.error('🤖 Staff mention:', e.message);
-    });
+  if (mentionsMe(message)) {
+    if (!isTeam(message.member)) {
+      console.log(`🤖 Mention by ${message.author.tag} ignored: not staff / mod`);
+      if (!ticketInfo(message.channel)) return;
+    } else {
+      // staff always gets an answer, even if something is missing, so they know why
+      const why = !anthropic
+        ? 'La clé ANTHROPIC_API_KEY manque sur Railway.'
+        : !settings.knowledge.trim()
+          ? 'Ma base de connaissances est vide : colle-la dans le panel web (carte « IA des tickets ») et enregistre. Astuce : sans Volume Railway sur /data, elle est effacée à chaque redéploiement.'
+          : null;
+      if (why) return message.reply({ content: `⚠️ ${why}`, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+      return staffAnswer(message).catch((e) => {
+        lastError = e.message;
+        console.error('🤖 Staff mention:', e.message);
+        message.reply({ content: `⚠️ Je n'ai pas pu répondre : \`${e.message.slice(0, 300)}\``, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+      });
+    }
   }
   const info = ticketInfo(message.channel);
   if (!info || message.author.id !== info.ownerId || !handles(info.type)) return;

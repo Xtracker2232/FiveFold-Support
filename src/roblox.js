@@ -3,7 +3,7 @@
 // Leaderboard: Open Cloud ordered data stores "DCScore_<board>", keys "u_<userId>". Needs ROBLOX_API_KEY (read only).
 const fs = require('node:fs');
 const path = require('node:path');
-const { EmbedBuilder, ActivityType, ChannelType, escapeMarkdown } = require('discord.js');
+const { EmbedBuilder, ActivityType, ChannelType, PermissionFlagsBits, escapeMarkdown } = require('discord.js');
 const config = require('./config');
 
 const UNIVERSE = process.env.ROBLOX_UNIVERSE_ID || '10784053801';
@@ -184,7 +184,8 @@ async function boardEmbeds(sort, size) {
 }
 
 let client = null;
-let renaming = false;
+let renaming = 0; // when the current rename started (0 = none)
+const counter = { current: '', wanted: '', error: '' };
 let running = Promise.resolve();
 let renamedAt = 0;
 let lastStatus = '';
@@ -204,15 +205,17 @@ async function tickCounter(g) {
   if (!c.enabled || !c.channelId) return;
   const ch = client.guilds.cache.get(config.guildId)?.channels.cache.get(c.channelId);
   if (!ch) throw new Error('Salon vocal du compteur introuvable');
+  if (!ch.permissionsFor(ch.guild.members.me)?.has(PermissionFlagsBits.ManageChannels)) { counter.error = 'Le bot n\'a pas la permission « Gérer les salons » sur ce salon vocal'; return; }
   const name = fill(c.text, g).slice(0, 100);
-  // Discord allows only 2 renames per 10 minutes per channel
+  counter.current = ch.name;
+  counter.wanted = name;
   // Discord allows 2 renames per 10 min: never wait in its queue (that blocked the panel), retry on the next tick
   if (renaming || name === ch.name || Date.now() - renamedAt < 5 * 60_000) return;
-  renaming = true;
+  renaming = Date.now();
   ch.setName(name)
-    .then(() => { renamedAt = Date.now(); })
-    .catch((e) => { lastError = 'Compteur : ' + e.message; console.error('🎮 Roblox counter:', e.message); })
-    .finally(() => { renaming = false; });
+    .then(() => { renamedAt = Date.now(); counter.error = ''; counter.current = name; })
+    .catch((e) => { counter.error = e.message; console.error('🎮 Roblox counter:', e.message); })
+    .finally(() => { renaming = 0; });
 }
 
 async function tickBoard() {
@@ -246,14 +249,16 @@ function start(c) {
   client = c;
   run({ status: true, counter: true, board: true });
   setInterval(() => run({ status: true }), 60_000);
-  setInterval(() => run({ counter: true }), 6 * 60_000);
+  setInterval(() => run({ counter: true }), 60_000); // checks every minute, renames at most every 5 min
   setInterval(() => run({ board: true }), 5 * 60_000);
 }
 
 // ---------- panel ----------
 async function panelInfo() {
   const g = await game().catch((e) => ({ error: e.message }));
-  return { settings, game: g, hasKey: Boolean(KEY), universe: UNIVERSE, boards: Object.entries(BOARDS).map(([id, b]) => ({ id, name: b.fr, icon: b.icon })), lastError };
+  const min = (t) => (t ? Math.round((Date.now() - t) / 60000) : null);
+  const counterInfo = { ...counter, renamedMinAgo: min(renamedAt), waitingMin: min(renaming) };
+  return { settings, game: g, counter: counterInfo, hasKey: Boolean(KEY), universe: UNIVERSE, boards: Object.entries(BOARDS).map(([id, b]) => ({ id, name: b.fr, icon: b.icon })), lastError };
 }
 
 function update(body) {

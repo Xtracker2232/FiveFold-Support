@@ -69,6 +69,38 @@ Le nombre de joueurs ne demande aucune clé. Le classement demande la variable `
 clé Open Cloud du groupe, système **ordered-data-stores**, expérience *data center*, **lecture seulement**.
 Les réglages sont gardés dans `DATA_DIR/roblox.json` (mets le Volume `/data` sur Railway pour ne pas les perdre).
 
+### Réglages du serveur (carte « Réglages du serveur »)
+
+Message de bienvenue (on/off, salon, texte avec `{user}` `{name}` `{server}` `{count}`, avatar), autorole, salon des logs de modération,
+rôle modo, rôle membre, salon des annonces et des suggestions : tout se change dans le panel, sans redémarrer.
+Les variables Railway (`WELCOME_CHANNEL_ID`, `AUTOROLE_ID`, `MOD_LOG_CHANNEL_ID`, `MOD_ROLE_ID`, `MEMBER_ROLE_ID`, `ANNOUNCE_CHANNEL_ID`, `SUGGESTION_CHANNEL_ID`)
+ne servent plus qu'au premier démarrage. Ensuite, c'est `DATA_DIR/server.json` qui compte : mets le Volume `/data` sur Railway pour ne pas perdre les réglages.
+Seuls `DISCORD_TOKEN`, `GUILD_ID`, `PANEL_PASSWORD`, les clés API et `AI_ADMIN_ID` restent en variables.
+
+### Tickets (carte « Tickets »)
+
+Tout se gère dans le panel : rôle staff, catégorie Discord où créer les tickets, salon des logs (transcript), nombre de tickets ouverts par membre, catégories de tickets (emoji, nom, description, jusqu'à 25), textes du menu et message d'accueil.
+**Poster le menu** envoie le message « ouvrir un ticket » dans le salon choisi (reposte-le après chaque changement de catégories). La liste des **tickets ouverts** permet de les ouvrir ou de les fermer.
+Les réglages sont gardés dans `DATA_DIR/tickets.json`. Au premier démarrage, ils reprennent `STAFF_ROLE_ID`, `TICKET_CATEGORY_ID` et `MOD_LOG_CHANNEL_ID`.
+
+### IA des tickets (carte « IA des tickets »)
+
+Le bot répond dans les tickets à partir de la **base de connaissances** que tu écris dans le panel (tes jeux, les règles, les problèmes fréquents…). Il ne répond qu'avec ce qui y est écrit.
+- Il écrit **dans la langue du message** du membre (russe → russe, etc.). Les textes fixes (bouton, accueil) suivent la langue Discord du membre.
+- Il regarde les **images** envoyées (captures d'écran), jusqu'à 4 par réponse.
+- Sous sa dernière réponse, il y a **un seul** bouton « Appeler un staff ». Il ping le staff et le bot se tait.
+- Il ping aussi le staff tout seul quand il n'a pas la réponse, si le membre veut un humain, ou si la demande nécessite une action (remboursement, ban…).
+- Il se tait dès qu'un membre du staff écrit dans le ticket ou clique sur **Claim**. Rien n'indique « IA » sur Discord.
+- Quand c'est actif pour une catégorie, l'ouverture du ticket ne ping plus le staff.
+- **Seul le compte `AI_ADMIN_ID`** (par défaut 1571873722208493679, ça peut aussi être un rôle) peut ouvrir cette carte : le bot lui envoie un code en message privé.
+
+Installation :
+1. Portail Discord → ton application → onglet **Bot** → active **Message Content Intent**. (À faire **avant** l'étape 2, sinon le bot ne démarre plus.)
+2. Sur https://console.anthropic.com crée une clé API, puis ajoute la variable `ANTHROPIC_API_KEY` sur Railway.
+3. Dans le panel, déverrouille la carte avec le code reçu en DM, remplis la base de connaissances, teste, puis active.
+
+Les réglages sont gardés dans `DATA_DIR/ai.json`.
+
 ## Commandes
 
 | Commande | Qui | Description |

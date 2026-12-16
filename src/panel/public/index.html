@@ -297,6 +297,76 @@
       </section>
 
       <section class="card">
+        <div class="card-head"><h2>⚙️ Réglages du serveur</h2></div>
+        <div class="card-body" style="padding-top:14px">
+          <label class="switch"><input type="checkbox" id="svWelcomeOn" /><span class="track"></span>Message de bienvenue quand quelqu'un rejoint</label>
+          <label for="svWelcomeCh">Salon de bienvenue</label>
+          <select id="svWelcomeCh"></select>
+          <label for="svWelcomeText">Texte ({user} = mention, {name} = pseudo, {server} = serveur, {count} = nombre de membres)</label>
+          <textarea id="svWelcomeText" rows="3" maxlength="2000"></textarea>
+          <label class="switch"><input type="checkbox" id="svWelcomeAvatar" /><span class="track"></span>Afficher l'avatar du membre</label>
+
+          <label for="svAutorole">Autorole (donné à l'arrivée)</label>
+          <select id="svAutorole"></select>
+          <label for="svModLog">Salon des logs de modération (ban, kick, warn, vérifications)</label>
+          <select id="svModLog"></select>
+          <label for="svModRole">Rôle modo (/ban /kick /timeout /clear /warn /warnings)</label>
+          <select id="svModRole"></select>
+          <label for="svMemberRole">Rôle membre (aucune commande)</label>
+          <select id="svMemberRole"></select>
+          <label for="svAnnounce">Salon des annonces (/announce)</label>
+          <select id="svAnnounce"></select>
+          <label for="svSuggest">Salon des suggestions (/suggest)</label>
+          <select id="svSuggest"></select>
+
+          <button class="btn" id="svSave" style="margin-top:10px">Enregistrer</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>🎫 Tickets</h2><div class="spacer"></div><span class="kbd" id="tkLive">…</span></div>
+        <div class="card-body" style="padding-top:14px">
+          <label>Tickets ouverts</label>
+          <div id="tkOpen" class="hint">Chargement…</div>
+
+          <label for="tkPostCh">Poster le menu « ouvrir un ticket »</label>
+          <select id="tkPostCh"></select>
+          <button class="btn small" id="tkPost" style="margin-top:6px">📨 Poster le menu</button>
+          <p class="hint">Après avoir changé les catégories ou les textes, reposte le menu (et supprime l'ancien sur Discord).</p>
+
+          <label for="tkStaff">Rôle staff (voit les tickets, peut Claim)</label>
+          <select id="tkStaff"></select>
+          <label for="tkCat">Catégorie Discord où créer les tickets</label>
+          <select id="tkCat"></select>
+          <label for="tkLog">Salon des logs (transcript à la fermeture)</label>
+          <select id="tkLog"></select>
+          <label for="tkMax">Tickets ouverts max par membre</label>
+          <input id="tkMax" type="number" min="1" max="10" value="1" />
+
+          <label>Catégories de tickets (max 25)</label>
+          <div id="tkTypes"></div>
+          <button class="btn ghost small" id="tkAddType" style="margin-top:6px">➕ Ajouter une catégorie</button>
+
+          <label for="tkTitle">Menu : titre</label>
+          <input id="tkTitle" maxlength="256" />
+          <label for="tkDesc">Menu : texte (la liste des catégories est ajoutée en dessous)</label>
+          <textarea id="tkDesc" rows="3" maxlength="3000"></textarea>
+          <label for="tkPlaceholder">Menu : texte de la liste déroulante</label>
+          <input id="tkPlaceholder" maxlength="150" />
+          <label for="tkFooter">Menu : bas du message</label>
+          <input id="tkFooter" maxlength="2048" />
+          <label for="tkColor">Menu : couleur</label>
+          <input id="tkColor" type="color" value="#7c5cff" style="height:38px;padding:4px" />
+
+          <label for="tkWelcome">Message d'accueil dans le ticket ({user} = le membre)</label>
+          <textarea id="tkWelcome" rows="4" maxlength="3500"></textarea>
+          <p class="hint">Si l'IA répond dans cette catégorie, l'accueil est écrit automatiquement dans la langue du membre et le staff n'est pas pingé à l'ouverture.</p>
+
+          <button class="btn" id="tkSave" style="margin-top:10px">Enregistrer</button>
+        </div>
+      </section>
+
+      <section class="card">
         <div class="card-head"><h2>🎮 Jeu Roblox</h2><div class="spacer"></div><span class="kbd" id="rbxLive">…</span></div>
         <div class="card-body" style="padding-top:14px">
           <p class="hint" id="rbxInfo">Chargement…</p>
@@ -307,6 +377,7 @@
           <label class="switch"><input type="checkbox" id="rbxCounterOn" /><span class="track"></span>Salon vocal avec le nombre de joueurs en jeu</label>
           <select id="rbxCounterCh"></select>
           <input id="rbxCounterText" maxlength="100" placeholder="🎮 Players in game: {players}" style="margin-top:6px" />
+          <p class="hint" id="rbxCounterState"></p>
           <p class="hint">Choisis un salon vocal : son nom devient « 🎮 Players in game: 109 ». Il change toutes les 6 min (Discord bloque au-delà de 2 changements par 10 min). Retire « Se connecter » à @everyone sur ce salon pour que personne n'y entre.</p>
 
           <label class="switch"><input type="checkbox" id="rbxBoardOn" /><span class="track"></span>Message de classement en direct (mis à jour toutes les 5 min)</label>
@@ -319,6 +390,39 @@
           <p class="hint">Dans les textes : <b>{players}</b> = joueurs connectés, <b>{visits}</b> = visites. Le tableau montre le pseudo et tous les scores (Argent, XP, Réputation, Clients).</p>
           <button class="btn" id="rbxSave" style="margin-top:10px">Enregistrer</button>
           <p class="hint" id="rbxError" style="color:#ff5c6c"></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>🤖 IA des tickets</h2><div class="spacer"></div><span class="kbd" id="aiLive">…</span></div>
+        <div class="card-body" style="padding-top:14px">
+          <div id="aiLock" class="hidden">
+            <p class="hint">🔒 Réservé au propriétaire. Le bot t'envoie un code en message privé sur Discord.</p>
+            <button class="btn small" id="aiSendCode">📩 Recevoir un code sur Discord</button>
+            <input id="aiCode" maxlength="6" inputmode="numeric" placeholder="Code à 6 chiffres" style="margin-top:8px" />
+            <button class="btn ghost small" id="aiVerify" style="margin-top:6px">Valider</button>
+          </div>
+          <div id="aiBody" class="hidden">
+          <p class="hint" id="aiInfo">Chargement…</p>
+          <label class="switch"><input type="checkbox" id="aiOn" /><span class="track"></span>L'IA répond dans les tickets</label>
+          <label for="aiModel">Modèle</label>
+          <select id="aiModel"></select>
+          <label>Catégories de tickets où elle répond</label>
+          <div id="aiTypes"></div>
+          <label for="aiMax">Réponses max de l'IA par ticket</label>
+          <input id="aiMax" type="number" min="1" max="50" value="10" />
+          <label for="aiKnowledge">Base de connaissances (ce que l'IA sait)</label>
+          <textarea id="aiKnowledge" rows="14" placeholder="Écris ici tout ce que l'IA doit savoir : tes jeux, les règles, les problèmes fréquents et leurs solutions…"></textarea>
+          <button class="btn ghost small" id="aiTemplate" style="margin-top:6px">Charger un modèle à remplir</button>
+          <p class="hint">L'IA répond <b>seulement</b> avec ce qui est écrit ici. Si elle ne sait pas, elle ping le staff et se tait. Elle se tait aussi dès qu'un staff écrit dans le ticket ou clique sur Claim. Elle ne peut rien faire d'autre qu'écrire.</p>
+          <button class="btn" id="aiSave" style="margin-top:10px">Enregistrer</button>
+          <p class="hint" id="aiError" style="color:#ff5c6c"></p>
+
+          <label for="aiQuestion">Tester une question (avec le texte ci-dessus, même pas enregistré)</label>
+          <input id="aiQuestion" maxlength="2000" placeholder="Ex : my money disappeared after I left the game" />
+          <button class="btn ghost small" id="aiTest" style="margin-top:6px">Tester</button>
+          <p class="hint" id="aiAnswer" style="white-space:pre-wrap"></p>
+          </div>
         </div>
       </section>
     </div>
@@ -392,7 +496,7 @@ function md(text) {
 async function api(path, body) {
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', 'x-panel-password': password },
+    headers: { 'Content-Type': 'application/json', 'x-panel-password': password, 'x-ai-token': localStorage.getItem('aiToken') || '' },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -436,6 +540,9 @@ async function load() {
     renderHistory(info.history);
     syncInputs();
     loadRoblox();
+    loadAi();
+    loadTickets();
+    loadServer();
   } catch (e) {
     try { sessionStorage.removeItem('pw'); } catch {}
     $('#login').classList.remove('hidden'); $('#app').classList.add('hidden');
@@ -573,7 +680,170 @@ function showRoblox(r) {
   $('#rbxSort').innerHTML = r.boards.map((b) => `<option value="${b.id}">${b.icon} ${esc(b.name)}</option>`).join('');
   $('#rbxSort').value = s.board.sort;
   $('#rbxError').textContent = r.lastError || '';
+  const c = r.counter || {};
+  $('#rbxCounterState').innerHTML = !s.counter.enabled ? '' :
+    c.error ? `❌ ${esc(c.error)}` :
+    c.waitingMin != null ? `⏳ Discord fait attendre le changement de nom depuis ${c.waitingMin} min (limite de 2 changements / 10 min)` :
+    `Nom actuel : <b>${esc(c.current || '?')}</b>` + (c.wanted && c.wanted !== c.current ? ` → prochain : <b>${esc(c.wanted)}</b>` : ' ✅') +
+    (c.renamedMinAgo != null ? ` · renommé il y a ${c.renamedMinAgo} min` : '');
 }
+/* ---------- Server settings ---------- */
+const SV = { svWelcomeCh: ['welcomeChannelId', 'ch'], svAutorole: ['autoroleId', 'role'], svModLog: ['modLogChannelId', 'ch'], svModRole: ['modRoleId', 'role'],
+  svMemberRole: ['memberRoleId', 'role'], svAnnounce: ['announceChannelId', 'ch'], svSuggest: ['suggestionChannelId', 'ch'] };
+function showServer(s) {
+  const text = info.channels.map((c) => ({ id: c.id, name: '# ' + c.name }));
+  const roles = info.roles.map((x) => ({ id: x.id, name: '@' + x.name }));
+  for (const [el, [key, kind]] of Object.entries(SV)) $('#' + el).innerHTML = opt(kind === 'ch' ? text : roles, s[key], 'Aucun');
+  $('#svWelcomeOn').checked = s.welcomeEnabled; $('#svWelcomeText').value = s.welcomeText; $('#svWelcomeAvatar').checked = s.welcomeAvatar;
+}
+async function loadServer() {
+  try { showServer(await api('/api/server')); } catch (e) { toast(esc(e.message), 'err'); }
+}
+$('#svSave').addEventListener('click', async () => {
+  const body = { welcomeEnabled: $('#svWelcomeOn').checked, welcomeText: $('#svWelcomeText').value, welcomeAvatar: $('#svWelcomeAvatar').checked };
+  for (const [el, [key]] of Object.entries(SV)) body[key] = $('#' + el).value;
+  const btn = $('#svSave'); btn.disabled = true;
+  try { showServer(await api('/api/server', body)); toast('Enregistré ✅'); }
+  catch (e) { toast(esc(e.message), 'err'); }
+  finally { btn.disabled = false; }
+});
+/* ---------- Tickets ---------- */
+let tk = null;
+const opt = (list, value, empty) => `<option value="">${empty}</option>` + list.map((x) => `<option value="${x.id}" ${x.id === value ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+function tkTypeRow(ty = {}) {
+  const row = document.createElement('div');
+  row.className = 'tk-type';
+  row.style.cssText = 'display:grid;grid-template-columns:56px 1fr 1.6fr 34px;gap:6px;margin-top:6px';
+  row.dataset.id = ty.id || '';
+  row.innerHTML = `<input class="tk-emoji" maxlength="64" placeholder="🐛" value="${esc(ty.emoji || '')}" />
+    <input class="tk-label" maxlength="80" placeholder="Nom" value="${esc(ty.label || '')}" />
+    <input class="tk-desc" maxlength="100" placeholder="Description" value="${esc(ty.description || '')}" />
+    <button class="btn ghost small tk-del" title="Supprimer">✕</button>`;
+  row.querySelector('.tk-del').addEventListener('click', () => row.remove());
+  $('#tkTypes').appendChild(row);
+}
+function showTickets(r) {
+  tk = r;
+  const s = r.settings;
+  const text = info.channels.map((c) => ({ id: c.id, name: '# ' + c.name }));
+  const roles = info.roles.map((x) => ({ id: x.id, name: '@' + x.name }));
+  $('#tkPostCh').innerHTML = opt(text, '', 'Choisis un salon…');
+  $('#tkStaff').innerHTML = opt(roles, s.staffRoleId, 'Aucun');
+  $('#tkCat').innerHTML = opt(r.categories, s.categoryId, 'Aucune (en haut du serveur)');
+  $('#tkLog').innerHTML = opt(text, s.logChannelId, 'Aucun');
+  $('#tkMax').value = s.maxOpen;
+  $('#tkTypes').innerHTML = ''; s.types.forEach(tkTypeRow);
+  $('#tkTitle').value = s.panel.title; $('#tkDesc').value = s.panel.description; $('#tkPlaceholder').value = s.panel.placeholder;
+  $('#tkFooter').value = s.panel.footer; $('#tkColor').value = s.panel.color.startsWith('#') ? s.panel.color : '#' + s.panel.color;
+  $('#tkWelcome').value = s.welcome;
+  showOpenTickets(r.open);
+}
+function showOpenTickets(open) {
+  $('#tkLive').textContent = `${open.length} ouvert${open.length > 1 ? 's' : ''}`;
+  $('#tkOpen').innerHTML = !open.length ? 'Aucun ticket ouvert.' : open.map((o) =>
+    `<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><a href="${o.url}" target="_blank" rel="noopener">#${esc(o.name)}</a>
+     <span>${esc(o.type)} · ${esc(o.owner)} · ${new Date(o.createdAt).toLocaleString('fr-FR')}</span><div class="spacer"></div>
+     <button class="btn ghost small" data-close="${o.id}">🔒 Fermer</button></div>`).join('');
+}
+async function loadTickets() {
+  try { showTickets(await api('/api/tickets')); } catch (e) { $('#tkOpen').textContent = e.message; }
+}
+$('#tkAddType').addEventListener('click', () => tkTypeRow());
+$('#tkOpen').addEventListener('click', async (e) => {
+  const id = e.target.dataset?.close;
+  if (!id || !confirm('Fermer ce ticket ? Le transcript part dans les logs et le salon est supprimé.')) return;
+  try { await api('/api/tickets/close', { channelId: id }); toast('Ticket fermé 🔒'); setTimeout(loadTickets, 6000); }
+  catch (err) { toast(esc(err.message), 'err'); }
+});
+$('#tkPost').addEventListener('click', async () => {
+  try { const r = await api('/api/tickets/post', { channelId: $('#tkPostCh').value }); toast(`Menu posté ✅ <a href="${r.url}" target="_blank">voir</a>`); }
+  catch (e) { toast(esc(e.message), 'err'); }
+});
+$('#tkSave').addEventListener('click', async () => {
+  const types = [...document.querySelectorAll('.tk-type')].map((row) => ({
+    id: row.dataset.id, emoji: row.querySelector('.tk-emoji').value, label: row.querySelector('.tk-label').value, description: row.querySelector('.tk-desc').value,
+  }));
+  const body = {
+    staffRoleId: $('#tkStaff').value, categoryId: $('#tkCat').value, logChannelId: $('#tkLog').value, maxOpen: +$('#tkMax').value,
+    panel: { title: $('#tkTitle').value, description: $('#tkDesc').value, placeholder: $('#tkPlaceholder').value, footer: $('#tkFooter').value, color: $('#tkColor').value },
+    welcome: $('#tkWelcome').value, types,
+  };
+  const btn = $('#tkSave'); btn.disabled = true;
+  try { showTickets(await api('/api/tickets', body)); toast('Enregistré ✅'); loadAi(); }
+  catch (e) { toast(esc(e.message), 'err'); }
+  finally { btn.disabled = false; }
+});
+setInterval(() => { if (tk && !$('#app').classList.contains('hidden')) api('/api/tickets').then((r) => showOpenTickets(r.open)).catch(() => {}); }, 30000);
+/* ---------- AI tickets ---------- */
+const AI_TEMPLATE = `# About Fivefold Studio
+Fivefold Studio makes Roblox games. Our games: (name, link, one line about each)
+
+# Bugs
+- How to report a bug: (what we need: Roblox username, game, what happened, screenshot/video)
+- Known bugs and fixes: (e.g. "data not loading -> rejoin the game")
+
+# Lost items / money
+(what members should do, what staff can or cannot restore)
+
+# Rules
+(the main server and game rules)
+
+# Partnerships
+(conditions: minimum members, what to send)
+
+# FAQ
+Q: (question members often ask)
+A: (answer)
+`;
+function showAi(r) {
+  $('#aiInfo').innerHTML = r.hasKey ? `✅ Clé API présente · ${r.stats.replies} réponses depuis le démarrage, ${r.stats.handoffs} passées au staff`
+    : '⚠️ Ajoute la variable <b>ANTHROPIC_API_KEY</b> sur Railway, et active <b>Message Content Intent</b> dans le portail Discord (onglet Bot).';
+  $('#aiLive').textContent = r.settings.enabled ? '🟢 active' : 'désactivée';
+  $('#aiOn').checked = r.settings.enabled;
+  $('#aiModel').innerHTML = r.models.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+  $('#aiModel').value = r.settings.model;
+  $('#aiTypes').innerHTML = r.types.map((t) => `<label class="switch" style="margin-top:8px"><input type="checkbox" data-aitype="${t.id}" ${r.settings.types[t.id] ? 'checked' : ''} /><span class="track"></span>${esc(t.name)}</label>`).join('');
+  $('#aiMax').value = r.settings.maxReplies;
+  if (document.activeElement !== $('#aiKnowledge')) $('#aiKnowledge').value = r.settings.knowledge;
+  $('#aiError').textContent = r.lastError ? 'Dernière erreur : ' + r.lastError : '';
+}
+function aiLocked(locked) {
+  $('#aiLock').classList.toggle('hidden', !locked); $('#aiBody').classList.toggle('hidden', locked);
+  if (locked) $('#aiLive').textContent = '🔒';
+}
+async function loadAi() {
+  try { showAi(await api('/api/ai')); aiLocked(false); }
+  catch (e) { if (e.status === 403) aiLocked(true); else $('#aiInfo').textContent = e.message; }
+}
+$('#aiSendCode').addEventListener('click', async () => {
+  try { await api('/api/ai/login', {}); toast('Code envoyé en message privé 📩'); $('#aiCode').focus(); }
+  catch (e) { toast(esc(e.message), 'err'); }
+});
+$('#aiVerify').addEventListener('click', async () => {
+  try { const r = await api('/api/ai/verify', { code: $('#aiCode').value }); localStorage.setItem('aiToken', r.token); $('#aiCode').value = ''; loadAi(); }
+  catch (e) { toast(esc(e.message), 'err'); }
+});
+$('#aiTemplate').addEventListener('click', () => {
+  if ($('#aiKnowledge').value.trim() && !confirm('Remplacer le texte actuel par le modèle ?')) return;
+  $('#aiKnowledge').value = AI_TEMPLATE;
+});
+$('#aiSave').addEventListener('click', async () => {
+  const types = {};
+  document.querySelectorAll('[data-aitype]').forEach((c) => { types[c.dataset.aitype] = c.checked; });
+  const body = { enabled: $('#aiOn').checked, model: $('#aiModel').value, types, maxReplies: +$('#aiMax').value, knowledge: $('#aiKnowledge').value };
+  const btn = $('#aiSave'); btn.disabled = true;
+  try { showAi(await api('/api/ai', body)); toast('Enregistré ✅'); }
+  catch (e) { toast(esc(e.message), 'err'); }
+  finally { btn.disabled = false; }
+});
+$('#aiTest').addEventListener('click', async () => {
+  const btn = $('#aiTest'); btn.disabled = true; $('#aiAnswer').textContent = "⏳ L'IA réfléchit…";
+  try {
+    const r = await api('/api/ai/test', { question: $('#aiQuestion').value, knowledge: $('#aiKnowledge').value, model: $('#aiModel').value });
+    $('#aiAnswer').textContent = (r.handoff ? '🙋 Passe au staff : ' : '🤖 ') + r.answer;
+  } catch (e) { $('#aiAnswer').textContent = '❌ ' + e.message; }
+  finally { btn.disabled = false; }
+});
 async function loadRoblox() {
   try { showRoblox(await api('/api/roblox')); } catch (e) { $('#rbxInfo').textContent = e.message; }
 }

@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { modLog, addWarn, getWarns, errorEmbed, successEmbed } = require('../utils');
 const config = require('../config');
 
@@ -6,10 +6,10 @@ const reasonOf = (i) => i.options.getString('reason') ?? 'No reason provided';
 
 module.exports = [
   {
+    mod: true,
     data: new SlashCommandBuilder()
       .setName('ban')
       .setDescription('Ban a member from the server')
-      .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
       .addUserOption((o) => o.setName('user').setDescription('Member to ban').setRequired(true))
       .addStringOption((o) => o.setName('reason').setDescription('Reason')),
     async execute(i) {
@@ -26,10 +26,10 @@ module.exports = [
     },
   },
   {
+    mod: true,
     data: new SlashCommandBuilder()
       .setName('kick')
       .setDescription('Kick a member from the server')
-      .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers)
       .addUserOption((o) => o.setName('user').setDescription('Member to kick').setRequired(true))
       .addStringOption((o) => o.setName('reason').setDescription('Reason')),
     async execute(i) {
@@ -46,10 +46,10 @@ module.exports = [
     },
   },
   {
+    mod: true,
     data: new SlashCommandBuilder()
       .setName('timeout')
       .setDescription('Timeout a member')
-      .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
       .addUserOption((o) => o.setName('user').setDescription('Member to timeout').setRequired(true))
       .addIntegerOption((o) =>
         o.setName('minutes').setDescription('Duration in minutes').setRequired(true).setMinValue(1).setMaxValue(40320),
@@ -75,10 +75,10 @@ module.exports = [
     },
   },
   {
+    mod: true,
     data: new SlashCommandBuilder()
       .setName('clear')
       .setDescription('Delete messages in this channel')
-      .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
       .addIntegerOption((o) =>
         o.setName('amount').setDescription('Number of messages (1-100)').setRequired(true).setMinValue(1).setMaxValue(100),
       ),
@@ -90,10 +90,10 @@ module.exports = [
     },
   },
   {
+    mod: true,
     data: new SlashCommandBuilder()
       .setName('warn')
       .setDescription('Warn a member')
-      .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
       .addUserOption((o) => o.setName('user').setDescription('Member to warn').setRequired(true))
       .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(true)),
     async execute(i) {
@@ -106,10 +106,10 @@ module.exports = [
     },
   },
   {
+    mod: true,
     data: new SlashCommandBuilder()
       .setName('warnings')
       .setDescription("Show a member's warnings")
-      .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
       .addUserOption((o) => o.setName('user').setDescription('Member').setRequired(true)),
     async execute(i) {
       const user = i.options.getUser('user');

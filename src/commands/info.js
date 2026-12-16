@@ -2,6 +2,9 @@ const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getWarns } = require('../utils');
 const config = require('../config');
 
+const modNames = new Set(require('./moderation').map((c) => c.data.name));
+const isStaffCmd = (c) => modNames.has(c.name) || c.defaultMemberPermissions !== null;
+
 const ts = (date, style = 'D') => `<t:${Math.floor(new Date(date).getTime() / 1000)}:${style}>`;
 
 const commands = [
@@ -11,8 +14,8 @@ const commands = [
       const list = await i.guild.commands.fetch();
       const mine = list.filter((c) => c.applicationId === i.client.user.id);
       const fmt = (c) => `</${c.name}:${c.id}> — ${c.description}`;
-      const everyone = mine.filter((c) => c.defaultMemberPermissions === null).map(fmt);
-      const staff = mine.filter((c) => c.defaultMemberPermissions !== null).map(fmt);
+      const everyone = mine.filter((c) => !isStaffCmd(c)).map(fmt);
+      const staff = mine.filter(isStaffCmd).map(fmt);
 
       const embed = new EmbedBuilder()
         .setColor(config.color)

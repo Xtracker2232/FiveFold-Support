@@ -8,6 +8,7 @@ const modules = [
   require('./info'),
   require('./rules'),
   require('./verify'),
+  { components: require('../ai').components },
 ];
 
 const commands = modules.flatMap((m) => m.commands);

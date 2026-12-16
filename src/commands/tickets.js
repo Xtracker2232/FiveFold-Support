@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -12,18 +14,66 @@ const {
 } = require('discord.js');
 const { errorEmbed, successEmbed, isStaff, getTextChannel } = require('../utils');
 const config = require('../config');
+const translate = require('../i18n');
 
-const TYPES = {
-  bug: { label: 'Bug report', emoji: '🐛', description: 'Something is broken in one of our games' },
-  report: { label: 'Player report', emoji: '🚨', description: 'Report a cheater or rule breaker' },
-  partner: { label: 'Partnership', emoji: '🤝', description: 'Collabs, partnerships, business' },
-  other: { label: 'Other', emoji: '❓', description: 'Any other question' },
+// ---------- settings (web panel → "Tickets" card), saved in DATA_DIR/tickets.json ----------
+const file = path.join(config.dataDir, 'tickets.json');
+const defaults = {
+  staffRoleId: config.staffRoleId || '',
+  categoryId: config.ticketCategoryId || '',
+  logChannelId: config.modLogChannelId || '',
+  maxOpen: 1,
+  panel: {
+    title: '🎫 Support Center',
+    description: 'Need help from the team? Pick a category below and a **private ticket** will be created for you.',
+    footer: 'Please do not open tickets for no reason.',
+    placeholder: '📩 Choose a category to open a ticket',
+    color: '#7c5cff',
+  },
+  welcome:
+    'Hi {user}, thanks for reaching out!\n\nPlease describe your request with as much detail as possible ' +
+    '(screenshots, Roblox username, game name...). A staff member will answer soon.',
+  types: [
+    { id: 'bug', label: 'Bug report', emoji: '🐛', description: 'Something is broken in one of our games' },
+    { id: 'report', label: 'Player report', emoji: '🚨', description: 'Report a cheater or rule breaker' },
+    { id: 'partner', label: 'Partnership', emoji: '🤝', description: 'Collabs, partnerships, business' },
+    { id: 'other', label: 'Other', emoji: '❓', description: 'Any other question' },
+  ],
+};
+let settings = load();
+function load() {
+  try {
+    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return { ...defaults, ...s, panel: { ...defaults.panel, ...s.panel } };
+  } catch {
+    return structuredClone(defaults);
+  }
+}
+// Live object { id: { label, emoji, description } }, kept in sync with settings.types (other modules hold a reference)
+const TYPES = {};
+function apply() {
+  for (const k of Object.keys(TYPES)) delete TYPES[k];
+  for (const ty of settings.types) TYPES[ty.id] = { label: ty.label, emoji: ty.emoji, description: ty.description };
+  // shortcut: the rest of the bot (staff checks, pings) reads these from config
+  config.staffRoleId = settings.staffRoleId;
+  config.ticketCategoryId = settings.categoryId;
+}
+apply();
+function save() {
+  fs.mkdirSync(config.dataDir, { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
+  apply();
+}
+
+// The channel topic stores the ticket owner, type and Discord language: "ticket:<userId>:<type>:<locale>"
+const ticketInfo = (channel) => {
+  const [tag, ownerId, type, locale] = (channel.topic ?? '').split(':');
+  return tag === 'ticket' ? { ownerId, type, locale: locale || 'en' } : null;
 };
 
-// The channel topic stores the ticket owner and type: "ticket:<userId>:<type>"
-const ticketInfo = (channel) => {
-  const [tag, ownerId, type] = (channel.topic ?? '').split(':');
-  return tag === 'ticket' ? { ownerId, type } : null;
+const colorOf = (hex) => {
+  const n = parseInt(String(hex || '').replace('#', ''), 16);
+  return Number.isNaN(n) ? config.color : n;
 };
 
 function ticketButtons(claimedBy) {
@@ -38,16 +88,65 @@ function ticketButtons(claimedBy) {
   );
 }
 
+// The "open a ticket" message (posted with /ticket-panel or from the web panel)
+function panelMessage(guild) {
+  const p = settings.panel;
+  const embed = new EmbedBuilder()
+    .setColor(colorOf(p.color))
+    .setAuthor({ name: guild.name, iconURL: guild.iconURL() ?? undefined })
+    .setTitle(p.title || '🎫 Support Center')
+    .setDescription(
+      [p.description, settings.types.map((ty) => `${ty.emoji} **${ty.label}** — ${ty.description}`).join('\n')]
+        .filter(Boolean)
+        .join('\n\n')
+        .slice(0, 4096),
+    );
+  if (p.footer) embed.setFooter({ text: p.footer });
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('ticket_type')
+    .setPlaceholder(p.placeholder || 'Choose a category')
+    .addOptions(
+      settings.types.map((ty) => ({
+        value: ty.id,
+        label: ty.label,
+        emoji: ty.emoji || undefined,
+        description: ty.description ? ty.description.slice(0, 100) : undefined,
+      })),
+    );
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
+}
+
 async function buildTranscript(channel) {
   const messages = await channel.messages.fetch({ limit: 100 });
   const lines = [...messages.values()].reverse().map((m) => {
     const extra = [
-      m.embeds.length ? '[embed]' : '',
+      m.embeds.length ? `[embed] ${m.embeds[0].description ?? ''}` : '',
       ...m.attachments.map((a) => a.url),
     ].filter(Boolean);
     return `[${m.createdAt.toISOString().slice(0, 16).replace('T', ' ')}] ${m.author.tag}: ${m.content} ${extra.join(' ')}`.trim();
   });
   return new AttachmentBuilder(Buffer.from(lines.join('\n'), 'utf8'), { name: `${channel.name}.txt` });
+}
+
+// Close a ticket: transcript in the log channel, then delete the channel
+async function closeTicket(channel, closedBy) {
+  const info = ticketInfo(channel);
+  if (!info) throw new Error('Ce salon n\'est pas un ticket');
+  await channel.send(`🔒 Ticket closed by ${closedBy}. This channel will be deleted in 5 seconds.`).catch(() => {});
+  const log = await getTextChannel(channel.guild, settings.logChannelId);
+  if (log) {
+    const embed = new EmbedBuilder()
+      .setColor(0x8a8aa0)
+      .setTitle('🎫 Ticket closed')
+      .addFields(
+        { name: 'Ticket', value: channel.name, inline: true },
+        { name: 'Opened by', value: `<@${info.ownerId}>`, inline: true },
+        { name: 'Closed by', value: `${closedBy}`, inline: true },
+      )
+      .setTimestamp();
+    await log.send({ embeds: [embed], files: [await buildTranscript(channel)] }).catch(console.error);
+  }
+  setTimeout(() => channel.delete().catch(console.error), 5000);
 }
 
 const commands = [
@@ -57,24 +156,7 @@ const commands = [
       .setDescription('Post the support ticket panel in this channel')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
     async execute(i) {
-      const embed = new EmbedBuilder()
-        .setColor(config.color)
-        .setAuthor({ name: i.guild.name, iconURL: i.guild.iconURL() ?? undefined })
-        .setTitle('🎫 Support Center')
-        .setDescription(
-          'Need help from the team? Pick a category below and a **private ticket** will be created for you.\n\n' +
-            Object.values(TYPES)
-              .map((t) => `${t.emoji} **${t.label}** — ${t.description}`)
-              .join('\n'),
-        )
-        .setFooter({ text: 'Please do not open tickets for no reason.' });
-      const menu = new StringSelectMenuBuilder()
-        .setCustomId('ticket_type')
-        .setPlaceholder('📩 Choose a category to open a ticket')
-        .addOptions(
-          Object.entries(TYPES).map(([value, t]) => ({ value, label: t.label, emoji: t.emoji, description: t.description })),
-        );
-      await i.channel.send({ embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] });
+      await i.channel.send(panelMessage(i.guild));
       await i.reply({ content: 'Ticket panel posted.', ephemeral: true });
     },
   },
@@ -136,10 +218,11 @@ async function checkTicketAccess(i) {
 
 const components = {
   async ticket_type(i) {
-    const type = TYPES[i.values[0]] ? i.values[0] : 'other';
-    const existing = i.guild.channels.cache.find((c) => ticketInfo(c)?.ownerId === i.user.id);
-    if (existing) {
-      return i.reply({ embeds: [errorEmbed(`You already have an open ticket: ${existing}`)], ephemeral: true });
+    const type = TYPES[i.values[0]] ? i.values[0] : settings.types[settings.types.length - 1]?.id;
+    if (!type) return i.reply({ embeds: [errorEmbed('Tickets are not set up yet.')], ephemeral: true });
+    const open = i.guild.channels.cache.filter((c) => ticketInfo(c)?.ownerId === i.user.id);
+    if (open.size >= settings.maxOpen) {
+      return i.reply({ embeds: [errorEmbed(`You already have an open ticket: ${open.first()}`)], ephemeral: true });
     }
     await i.deferReply({ ephemeral: true });
 
@@ -161,9 +244,9 @@ const components = {
         allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.SendMessages],
       },
     ];
-    const staffRole = config.staffRoleId ? i.guild.roles.cache.get(config.staffRoleId.trim()) : null;
-    if (config.staffRoleId && !staffRole) {
-      console.warn(`⚠️ STAFF_ROLE_ID "${config.staffRoleId}" is not a role of this server, staff won't see tickets`);
+    const staffRole = settings.staffRoleId ? i.guild.roles.cache.get(settings.staffRoleId.trim()) : null;
+    if (settings.staffRoleId && !staffRole) {
+      console.warn(`⚠️ Ticket staff role "${settings.staffRoleId}" is not a role of this server, staff won't see tickets`);
     }
     if (staffRole) {
       overwrites.push({
@@ -173,12 +256,10 @@ const components = {
       });
     }
 
-    // Only use TICKET_CATEGORY_ID if it really is a category, otherwise create at the top
-    const category = config.ticketCategoryId
-      ? await i.guild.channels.fetch(config.ticketCategoryId).catch(() => null)
-      : null;
-    if (config.ticketCategoryId && category?.type !== ChannelType.GuildCategory) {
-      console.warn('⚠️ TICKET_CATEGORY_ID is not a category ID, creating ticket without category');
+    // Only use the ticket category if it really is a category, otherwise create at the top
+    const category = settings.categoryId ? await i.guild.channels.fetch(settings.categoryId).catch(() => null) : null;
+    if (settings.categoryId && category?.type !== ChannelType.GuildCategory) {
+      console.warn('⚠️ The ticket category is not a category, creating ticket without category');
     }
 
     const t = TYPES[type];
@@ -188,7 +269,7 @@ const components = {
         name: `${type}-${i.user.username}`.toLowerCase().slice(0, 90),
         type: ChannelType.GuildText,
         parent: category?.type === ChannelType.GuildCategory ? category.id : null,
-        topic: `ticket:${i.user.id}:${type}`,
+        topic: `ticket:${i.user.id}:${type}:${i.locale}`,
         permissionOverwrites: overwrites,
       });
     } catch (err) {
@@ -198,23 +279,23 @@ const components = {
           errorEmbed(
             `Could not create your ticket: \`${err.message}\`\n` +
               'Staff: make sure the bot has **Administrator** (or Manage Channels + Manage Roles) ' +
-              'and that `STAFF_ROLE_ID` / `TICKET_CATEGORY_ID` are correct.',
+              'and that the staff role / ticket category in the web panel are correct.',
           ),
         ],
       });
     }
 
+    // automatic answers on: the staff is pinged only if needed (button or unknown answer)
+    const auto = require('../ai').handles(type);
     const embed = new EmbedBuilder()
       .setColor(config.color)
       .setTitle(`${t.emoji} ${t.label}`)
       .setDescription(
-        `Hi ${i.user}, thanks for reaching out!\n\n` +
-          'Please describe your request with as much detail as possible ' +
-          '(screenshots, Roblox username, game name...). A staff member will answer soon.',
+        (auto ? `${i.user} 👋\n\n${translate(i.locale, 'welcome')}` : settings.welcome.replaceAll('{user}', `${i.user}`)).slice(0, 4096),
       )
       .setTimestamp();
     await channel.send({
-      content: `${i.user}${staffRole ? ` ${staffRole}` : ''}`,
+      content: `${i.user}${staffRole && !auto ? ` ${staffRole}` : ''}`,
       embeds: [embed],
       components: [ticketButtons()],
     });
@@ -245,26 +326,86 @@ const components = {
   },
 
   async ticket_close_confirm(i) {
-    const info = ticketInfo(i.channel);
-    if (!info) return;
+    if (!ticketInfo(i.channel)) return;
     await i.update({ content: '🔒 Closing...', components: [] });
-    await i.channel.send(`🔒 Ticket closed by ${i.user}. This channel will be deleted in 5 seconds.`);
-
-    const log = await getTextChannel(i.guild, config.modLogChannelId);
-    if (log) {
-      const embed = new EmbedBuilder()
-        .setColor(0x8a8aa0)
-        .setTitle('🎫 Ticket closed')
-        .addFields(
-          { name: 'Ticket', value: i.channel.name, inline: true },
-          { name: 'Opened by', value: `<@${info.ownerId}>`, inline: true },
-          { name: 'Closed by', value: `${i.user}`, inline: true },
-        )
-        .setTimestamp();
-      await log.send({ embeds: [embed], files: [await buildTranscript(i.channel)] }).catch(console.error);
-    }
-    setTimeout(() => i.channel.delete().catch(console.error), 5000);
+    await closeTicket(i.channel, i.user);
   },
 };
 
-module.exports = { commands, components };
+// ---------- web panel ----------
+function panelInfo(guild) {
+  const list = (types) =>
+    guild.channels.cache
+      .filter((c) => types.includes(c.type))
+      .sort((a, b) => a.rawPosition - b.rawPosition)
+      .map((c) => ({ id: c.id, name: c.name }));
+  const open = guild.channels.cache
+    .filter((c) => ticketInfo(c))
+    .sort((a, b) => b.createdTimestamp - a.createdTimestamp)
+    .map((c) => {
+      const info = ticketInfo(c);
+      const owner = guild.members.cache.get(info.ownerId);
+      return {
+        id: c.id,
+        name: c.name,
+        type: TYPES[info.type] ? `${TYPES[info.type].emoji} ${TYPES[info.type].label}` : info.type,
+        owner: owner ? owner.user.username : info.ownerId,
+        createdAt: c.createdTimestamp,
+        url: `https://discord.com/channels/${guild.id}/${c.id}`,
+      };
+    });
+  return { settings, categories: list([ChannelType.GuildCategory]), open };
+}
+
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+function update(guild, body) {
+  const s = body ?? {};
+  const role = guild.roles.cache.get(str(s.staffRoleId, 30));
+  const cat = guild.channels.cache.get(str(s.categoryId, 30));
+  const log = guild.channels.cache.get(str(s.logChannelId, 30));
+  const used = new Set();
+  const types = (Array.isArray(s.types) ? s.types : [])
+    .map((ty) => {
+      const label = str(ty.label, 80);
+      // id = stable key stored in each ticket's topic; new categories get one from their name
+      let id = str(ty.id, 20).replace(/[^a-z0-9]/g, '') || label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 20) || 'cat';
+      while (used.has(id)) id += 'x';
+      used.add(id);
+      return { id, label, emoji: str(ty.emoji, 64), description: str(ty.description, 100) };
+    })
+    .filter((ty) => ty.label)
+    .slice(0, 25);
+  if (!types.length) throw new Error('Il faut au moins une catégorie de ticket');
+  settings = {
+    staffRoleId: role ? role.id : '',
+    categoryId: cat?.type === ChannelType.GuildCategory ? cat.id : '',
+    logChannelId: log?.isTextBased() ? log.id : '',
+    maxOpen: Math.min(10, Math.max(1, Number(s.maxOpen) || 1)),
+    panel: {
+      title: str(s.panel?.title, 256) || defaults.panel.title,
+      description: str(s.panel?.description, 3000),
+      footer: str(s.panel?.footer, 2048),
+      placeholder: str(s.panel?.placeholder, 150) || defaults.panel.placeholder,
+      color: /^#?[0-9a-f]{6}$/i.test(str(s.panel?.color, 7)) ? str(s.panel.color, 7) : defaults.panel.color,
+    },
+    welcome: str(s.welcome, 3500) || defaults.welcome,
+    types,
+  };
+  save();
+  return panelInfo(guild);
+}
+
+async function postPanel(guild, channelId) {
+  const channel = guild.channels.cache.get(String(channelId || ''));
+  if (!channel?.isTextBased()) throw new Error('Choisis un salon valide');
+  const msg = await channel.send(panelMessage(guild));
+  return msg.url;
+}
+
+async function closeFromPanel(guild, channelId) {
+  const channel = guild.channels.cache.get(String(channelId || ''));
+  if (!channel || !ticketInfo(channel)) throw new Error('Ticket introuvable');
+  await closeTicket(channel, 'the web panel');
+}
+
+module.exports = { commands, components, ticketInfo, TYPES, panelInfo, update, postPanel, closeFromPanel };

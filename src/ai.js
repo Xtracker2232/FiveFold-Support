@@ -13,6 +13,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const config = require('./config');
 const { ticketInfo, TYPES, closeTicket } = require('./commands/tickets');
 const t = require('./i18n');
+const { isStaff } = require('./utils');
 
 const KEY = process.env.ANTHROPIC_API_KEY;
 const anthropic = KEY ? new Anthropic({ apiKey: KEY }) : null;
@@ -236,11 +237,61 @@ async function reply(channel, info) {
   lastError = '';
 }
 
+// ---------- staff mention: a staff member or mod writes @bot anywhere, the bot answers right there ----------
+const isTeam = (member) => Boolean(member && (isStaff(member) || (config.modRoleId && member.roles.cache.has(config.modRoleId))));
+const mentionsMe = (message) => {
+  const me = message.client.user.id;
+  return message.mentions.users.has(me) || message.mentions.roles.some((r) => r.tags?.botId === me);
+};
+function staffPrompt(guildName) {
+  return `You are the support assistant of the Discord server "${guildName}" (Fivefold Studio, a Roblox game studio).
+A member of the staff mentioned you in a channel. Answer them, or do what they ask (for example answer a member's question from the conversation), right in that channel.
+
+LANGUAGE: write in the language of the staff member's message, unless they ask you to answer someone in another language.
+Use the knowledge base below for anything about the games and the server; do not invent features, dates, prices or rules that are not in it. If it does not contain the answer, say so in one sentence.
+Be short and clear (Discord formatting is fine, max ~1500 characters). If they sent images, look at them. Do not sign your messages and do not talk about yourself.
+You cannot take actions (ban, give roles, close tickets...). Never claim you did something.
+
+<knowledge_base>
+${settings.knowledge}
+</knowledge_base>`;
+}
+async function staffAnswer(message) {
+  const me = message.client.user.id;
+  await message.channel.sendTyping().catch(() => {});
+  // the last messages of the channel, so the AI understands what is being talked about
+  const recent = [...(await message.channel.messages.fetch({ limit: 15, before: message.id })).values()].reverse();
+  const line = (m) => `${m.author.id === me ? 'You (bot)' : m.member?.displayName || m.author.username}: ${m.content || m.embeds[0]?.description || '[attachment]'}`.slice(0, 1000);
+  let context = recent.map(line).join('\n');
+  if (message.reference?.messageId) {
+    const ref = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
+    if (ref) context += `\n\nThe staff member is replying to this message:\n${line(ref)}`;
+  }
+  const question = message.content.replace(/<@[!&]?\d+>/g, '').trim();
+  const blocks = [];
+  for (const a of message.attachments.values()) {
+    if (IMAGE_TYPES.includes(a.contentType?.split(';')[0]) && a.size <= 5_000_000 && blocks.length < 4) {
+      const img = await image(a);
+      if (img) blocks.push(img);
+    }
+  }
+  blocks.push({ type: 'text', text: `Recent messages in #${message.channel.name}:\n${context || '(none)'}\n\nMessage of ${message.member.displayName} (staff) to you:\n${question || '(no text: help with the conversation above)'}` });
+  const text = (await ask(staffPrompt(message.guild.name), [{ role: 'user', content: blocks }])).replace(HANDOFF, '').replaceAll(CLOSE, '').trim();
+  await message.reply({ content: (text || '…').slice(0, 2000), allowedMentions: { parse: [], repliedUser: false } });
+  stats.replies++;
+}
+
 // Wait a few seconds after the member's last message, so several messages in a row get one answer
 const pending = new Map(); // channelId -> timeout
 const busy = new Set();
 function onMessage(message) {
   if (message.author.bot || !message.guild || message.guild.id !== config.guildId) return;
+  if (anthropic && settings.knowledge.trim() && mentionsMe(message) && isTeam(message.member)) {
+    return staffAnswer(message).catch((e) => {
+      lastError = e.message;
+      console.error('🤖 Staff mention:', e.message);
+    });
+  }
   const info = ticketInfo(message.channel);
   if (!info || message.author.id !== info.ownerId || !handles(info.type)) return;
   clearTimeout(pending.get(message.channel.id));

@@ -3,6 +3,9 @@
 const TEXTS = {
   en: {
     callStaff: 'Call a staff member',
+    cooldown: 'Please wait {min} min before opening a new ticket.',
+    dailyTickets: 'You can open {n} tickets per day. Try again in {h} h.',
+    dailyAi: 'You have reached today\'s limit of automatic answers. A staff member will read your ticket.',
     closeYes: 'Yes, close it',
     closeNo: 'No',
     keepOpen: 'Okay, the ticket stays open. Tell me what else you need.',
@@ -14,6 +17,9 @@ const TEXTS = {
   },
   fr: {
     callStaff: 'Appeler un staff',
+    cooldown: 'Attends {min} min avant d\'ouvrir un nouveau ticket.',
+    dailyTickets: 'Tu peux ouvrir {n} tickets par jour. Réessaie dans {h} h.',
+    dailyAi: 'Tu as atteint la limite de réponses automatiques pour aujourd\'hui. Un membre du staff lira ton ticket.',
     closeYes: 'Oui, fermer',
     closeNo: 'Non',
     keepOpen: 'D\'accord, le ticket reste ouvert. Dis-moi ce qu\'il te faut d\'autre.',
@@ -25,6 +31,9 @@ const TEXTS = {
   },
   ru: {
     callStaff: 'Позвать персонал',
+    cooldown: 'Подожди {min} мин, прежде чем открыть новый тикет.',
+    dailyTickets: 'Можно открыть {n} тикетов в день. Попробуй снова через {h} ч.',
+    dailyAi: 'Ты достиг дневного лимита автоматических ответов. Персонал прочитает твой тикет.',
     closeYes: 'Да, закрыть',
     closeNo: 'Нет',
     keepOpen: 'Хорошо, тикет остаётся открытым. Напиши, что ещё нужно.',
@@ -36,6 +45,9 @@ const TEXTS = {
   },
   uk: {
     callStaff: 'Покликати персонал',
+    cooldown: 'Зачекай {min} хв, перш ніж відкрити новий тікет.',
+    dailyTickets: 'Можна відкрити {n} тікетів на день. Спробуй знову через {h} год.',
+    dailyAi: 'Ти досяг денного ліміту автоматичних відповідей. Персонал прочитає твій тікет.',
     closeYes: 'Так, закрити',
     closeNo: 'Ні',
     keepOpen: 'Добре, тікет залишається відкритим. Напиши, що ще потрібно.',
@@ -47,6 +59,9 @@ const TEXTS = {
   },
   es: {
     callStaff: 'Llamar al staff',
+    cooldown: 'Espera {min} min antes de abrir un nuevo ticket.',
+    dailyTickets: 'Puedes abrir {n} tickets al día. Inténtalo de nuevo en {h} h.',
+    dailyAi: 'Has alcanzado el límite de respuestas automáticas de hoy. Un miembro del staff leerá tu ticket.',
     closeYes: 'Sí, cerrar',
     closeNo: 'No',
     keepOpen: 'De acuerdo, el ticket sigue abierto. Dime qué más necesitas.',
@@ -58,6 +73,9 @@ const TEXTS = {
   },
   pt: {
     callStaff: 'Chamar a staff',
+    cooldown: 'Espera {min} min antes de abrir um novo ticket.',
+    dailyTickets: 'Podes abrir {n} tickets por dia. Tenta de novo daqui a {h} h.',
+    dailyAi: 'Atingiste o limite de respostas automáticas de hoje. Um membro da staff vai ler o teu ticket.',
     closeYes: 'Sim, fechar',
     closeNo: 'Não',
     keepOpen: 'Ok, o ticket continua aberto. Diz-me o que mais precisas.',
@@ -69,6 +87,9 @@ const TEXTS = {
   },
   de: {
     callStaff: 'Staff rufen',
+    cooldown: 'Warte {min} Min., bevor du ein neues Ticket öffnest.',
+    dailyTickets: 'Du kannst {n} Tickets pro Tag öffnen. Versuche es in {h} Std. erneut.',
+    dailyAi: 'Du hast das heutige Limit an automatischen Antworten erreicht. Ein Teammitglied liest dein Ticket.',
     closeYes: 'Ja, schließen',
     closeNo: 'Nein',
     keepOpen: 'Okay, das Ticket bleibt offen. Sag mir, was du noch brauchst.',
@@ -80,6 +101,9 @@ const TEXTS = {
   },
   it: {
     callStaff: 'Chiama lo staff',
+    cooldown: 'Aspetta {min} min prima di aprire un nuovo ticket.',
+    dailyTickets: 'Puoi aprire {n} ticket al giorno. Riprova tra {h} h.',
+    dailyAi: 'Hai raggiunto il limite di risposte automatiche di oggi. Un membro dello staff leggerà il tuo ticket.',
     closeYes: 'Sì, chiudi',
     closeNo: 'No',
     keepOpen: 'Va bene, il ticket resta aperto. Dimmi di cos\'altro hai bisogno.',
@@ -91,6 +115,9 @@ const TEXTS = {
   },
   tr: {
     callStaff: 'Yetkili çağır',
+    cooldown: 'Yeni bir bilet açmadan önce {min} dk bekle.',
+    dailyTickets: 'Günde {n} bilet açabilirsin. {h} saat sonra tekrar dene.',
+    dailyAi: 'Bugünkü otomatik cevap sınırına ulaştın. Bir yetkili biletini okuyacak.',
     closeYes: 'Evet, kapat',
     closeNo: 'Hayır',
     keepOpen: 'Tamam, bilet açık kalıyor. Başka neye ihtiyacın olduğunu söyle.',
@@ -102,6 +129,9 @@ const TEXTS = {
   },
   pl: {
     callStaff: 'Wezwij administrację',
+    cooldown: 'Poczekaj {min} min, zanim otworzysz nowe zgłoszenie.',
+    dailyTickets: 'Możesz otworzyć {n} zgłoszeń dziennie. Spróbuj ponownie za {h} godz.',
+    dailyAi: 'Osiągnięto dzisiejszy limit automatycznych odpowiedzi. Ktoś z ekipy przeczyta twoje zgłoszenie.',
     closeYes: 'Tak, zamknij',
     closeNo: 'Nie',
     keepOpen: 'Dobrze, zgłoszenie zostaje otwarte. Napisz, czego jeszcze potrzebujesz.',
@@ -113,6 +143,9 @@ const TEXTS = {
   },
   nl: {
     callStaff: 'Staff roepen',
+    cooldown: 'Wacht {min} min voordat je een nieuw ticket opent.',
+    dailyTickets: 'Je kunt {n} tickets per dag openen. Probeer het over {h} u opnieuw.',
+    dailyAi: 'Je hebt de limiet van automatische antwoorden voor vandaag bereikt. Een stafflid leest je ticket.',
     closeYes: 'Ja, sluiten',
     closeNo: 'Nee',
     keepOpen: 'Oké, het ticket blijft open. Vertel me wat je nog nodig hebt.',

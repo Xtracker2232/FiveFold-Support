@@ -33,6 +33,7 @@ const defaults = {
   model: 'claude-opus-5-5',
   types: { bug: true, report: false, partner: false, other: true },
   maxReplies: 10,
+  dailyReplies: 30, // automatic answers a member can get in 24 h, all tickets together (0 = no limit)
   knowledge: '',
 };
 let settings = load();
@@ -51,6 +52,14 @@ function save() {
 
 let lastError = '';
 const stats = { replies: 0, handoffs: 0 };
+// answers given to each member in the last 24 h (anti-spam: people opening tickets just to chat)
+const given = new Map(); // userId -> [timestamps]
+const DAY = 24 * 60 * 60 * 1000;
+function usedToday(userId) {
+  const list = (given.get(userId) ?? []).filter((ts) => Date.now() - ts < DAY);
+  given.set(userId, list);
+  return list;
+}
 
 // true when automatic answers are on for this ticket category
 const handles = (type) => Boolean(anthropic && settings.enabled && settings.knowledge.trim() && settings.types[type]);
@@ -62,6 +71,7 @@ Ticket category: ${typeLabel || 'unknown'}.
 LANGUAGE: always write in the language of the member's latest message (Russian -> Russian, Spanish -> Spanish, French -> French, etc.), even though the knowledge base is written in another language. Translate the information yourself.
 
 Answer ONLY using the knowledge base below. Do not invent features, dates, prices, rules or promises that are not in it.
+Tickets are only for help with the studio's games and the Discord server. If the member is just chatting, testing you, or asks something unrelated (homework, general questions, jokes, roleplay...), do not answer it: say kindly in one sentence that tickets are only for support, and use ${CLOSE} (see below).
 Be friendly, short and clear (a few sentences, Discord formatting is fine). If the member sent images, look at them and use what they show.
 If you need more details to help (Roblox username, game, screenshot, steps to reproduce), ask for them.
 Below each of your messages the member has a button to call a staff member; you do not need to mention it.
@@ -184,10 +194,10 @@ async function removeOldButtons(channel) {
   await Promise.all(old.map((m) => m.edit({ components: [] }).catch(() => {})));
 }
 
-// Pings the staff, and stops the automatic answers in this ticket
-async function sendHandoff(channel, locale, text) {
+// Pings the staff (unless ping = false), and stops the automatic answers in this ticket
+async function sendHandoff(channel, locale, text, ping = true) {
   await removeOldButtons(channel);
-  const staff = config.staffRoleId ? `<@&${config.staffRoleId}>` : undefined;
+  const staff = ping && config.staffRoleId ? `<@&${config.staffRoleId}>` : undefined;
   await channel.send({
     content: staff,
     embeds: [new EmbedBuilder().setColor(0xffa94d).setDescription((text || t(locale, 'handoff')).slice(0, 4000))],
@@ -201,6 +211,9 @@ async function reply(channel, info) {
   const conv = await conversation(channel, info.ownerId);
   if (!conv) return;
   if (conv.replies >= settings.maxReplies) return sendHandoff(channel, info.locale);
+  // daily limit reached: the AI stops in this ticket, the staff reads it later (no ping, so spam does not ping the staff)
+  const today = usedToday(info.ownerId);
+  if (settings.dailyReplies > 0 && today.length >= settings.dailyReplies) return sendHandoff(channel, info.locale, t(info.locale, 'dailyAi'), false);
   await channel.sendTyping().catch(() => {});
   const text = await ask(systemPrompt(channel.guild.name, TYPES[info.type]?.label), conv.messages);
   if (text.startsWith(HANDOFF)) return sendHandoff(channel, info.locale, text.slice(HANDOFF.length).trim());
@@ -212,6 +225,7 @@ async function reply(channel, info) {
     components: [closing ? closeButtons(info.locale) : staffButton(info.locale)],
     allowedMentions: { parse: [] },
   });
+  today.push(Date.now());
   stats.replies++;
   lastError = '';
 }
@@ -291,6 +305,7 @@ function update(body) {
   settings.model = MODELS[s.model] ? s.model : defaults.model;
   settings.types = Object.fromEntries(Object.keys(TYPES).map((ty) => [ty, Boolean(s.types?.[ty])]));
   settings.maxReplies = Math.min(50, Math.max(1, Number(s.maxReplies) || defaults.maxReplies));
+  settings.dailyReplies = Math.min(500, Math.max(0, Math.round(Number(s.dailyReplies) || 0)));
   settings.knowledge = typeof s.knowledge === 'string' ? s.knowledge.slice(0, 100_000) : settings.knowledge;
   if (settings.enabled && !KEY) throw new Error('Ajoute la variable ANTHROPIC_API_KEY sur Railway');
   if (settings.enabled && !settings.knowledge.trim()) throw new Error('Remplis la base de connaissances avant d\'activer l\'IA');

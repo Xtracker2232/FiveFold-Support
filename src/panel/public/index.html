@@ -342,6 +342,11 @@
           <select id="tkLog"></select>
           <label for="tkMax">Tickets ouverts max par membre</label>
           <input id="tkMax" type="number" min="1" max="10" value="1" />
+          <label for="tkCool">Attente entre deux tickets d'un même membre (minutes, 0 = aucune)</label>
+          <input id="tkCool" type="number" min="0" max="1440" value="10" />
+          <label for="tkDay">Tickets max par membre en 24 h (0 = sans limite)</label>
+          <input id="tkDay" type="number" min="0" max="100" value="5" />
+          <p class="hint">Le staff n'est jamais limité.</p>
 
           <label>Catégories de tickets (max 25)</label>
           <div id="tkTypes"></div>
@@ -411,6 +416,8 @@
           <div id="aiTypes"></div>
           <label for="aiMax">Réponses max de l'IA par ticket</label>
           <input id="aiMax" type="number" min="1" max="50" value="10" />
+          <label for="aiDay">Réponses max de l'IA par membre en 24 h, tous tickets confondus (0 = sans limite)</label>
+          <input id="aiDay" type="number" min="0" max="500" value="30" />
           <label for="aiKnowledge">Base de connaissances (ce que l'IA sait)</label>
           <textarea id="aiKnowledge" rows="14" placeholder="Écris ici tout ce que l'IA doit savoir : tes jeux, les règles, les problèmes fréquents et leurs solutions…"></textarea>
           <button class="btn ghost small" id="aiTemplate" style="margin-top:6px">Charger un modèle à remplir</button>
@@ -732,6 +739,8 @@ function showTickets(r) {
   $('#tkCat').innerHTML = opt(r.categories, s.categoryId, 'Aucune (en haut du serveur)');
   $('#tkLog').innerHTML = opt(text, s.logChannelId, 'Aucun');
   $('#tkMax').value = s.maxOpen;
+  $('#tkCool').value = s.cooldown ?? 10;
+  $('#tkDay').value = s.maxPerDay ?? 5;
   $('#tkTypes').innerHTML = ''; s.types.forEach(tkTypeRow);
   $('#tkTitle').value = s.panel.title; $('#tkDesc').value = s.panel.description; $('#tkPlaceholder').value = s.panel.placeholder;
   $('#tkFooter').value = s.panel.footer; $('#tkColor').value = s.panel.color.startsWith('#') ? s.panel.color : '#' + s.panel.color;
@@ -764,7 +773,7 @@ $('#tkSave').addEventListener('click', async () => {
     id: row.dataset.id, emoji: row.querySelector('.tk-emoji').value, label: row.querySelector('.tk-label').value, description: row.querySelector('.tk-desc').value,
   }));
   const body = {
-    staffRoleId: $('#tkStaff').value, categoryId: $('#tkCat').value, logChannelId: $('#tkLog').value, maxOpen: +$('#tkMax').value,
+    staffRoleId: $('#tkStaff').value, categoryId: $('#tkCat').value, logChannelId: $('#tkLog').value, maxOpen: +$('#tkMax').value, cooldown: +$('#tkCool').value, maxPerDay: +$('#tkDay').value,
     panel: { title: $('#tkTitle').value, description: $('#tkDesc').value, placeholder: $('#tkPlaceholder').value, footer: $('#tkFooter').value, color: $('#tkColor').value },
     welcome: $('#tkWelcome').value, types,
   };
@@ -804,6 +813,7 @@ function showAi(r) {
   $('#aiModel').value = r.settings.model;
   $('#aiTypes').innerHTML = r.types.map((t) => `<label class="switch" style="margin-top:8px"><input type="checkbox" data-aitype="${t.id}" ${r.settings.types[t.id] ? 'checked' : ''} /><span class="track"></span>${esc(t.name)}</label>`).join('');
   $('#aiMax').value = r.settings.maxReplies;
+  $('#aiDay').value = r.settings.dailyReplies ?? 30;
   if (document.activeElement !== $('#aiKnowledge')) $('#aiKnowledge').value = r.settings.knowledge;
   $('#aiError').textContent = r.lastError ? 'Dernière erreur : ' + r.lastError : '';
 }
@@ -830,7 +840,7 @@ $('#aiTemplate').addEventListener('click', () => {
 $('#aiSave').addEventListener('click', async () => {
   const types = {};
   document.querySelectorAll('[data-aitype]').forEach((c) => { types[c.dataset.aitype] = c.checked; });
-  const body = { enabled: $('#aiOn').checked, model: $('#aiModel').value, types, maxReplies: +$('#aiMax').value, knowledge: $('#aiKnowledge').value };
+  const body = { enabled: $('#aiOn').checked, model: $('#aiModel').value, types, maxReplies: +$('#aiMax').value, dailyReplies: +$('#aiDay').value, knowledge: $('#aiKnowledge').value };
   const btn = $('#aiSave'); btn.disabled = true;
   try { showAi(await api('/api/ai', body)); toast('Enregistré ✅'); }
   catch (e) { toast(esc(e.message), 'err'); }

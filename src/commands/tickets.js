@@ -23,6 +23,8 @@ const defaults = {
   categoryId: config.ticketCategoryId || '',
   logChannelId: config.modLogChannelId || '',
   maxOpen: 1,
+  cooldown: 10, // minutes between two tickets of the same member (0 = off)
+  maxPerDay: 5, // tickets a member can open in 24 h (0 = no limit)
   panel: {
     title: '🎫 Support Center',
     description: 'Need help from the team? Pick a category below and a **private ticket** will be created for you.',
@@ -70,6 +72,22 @@ const ticketInfo = (channel) => {
   const [tag, ownerId, type, locale] = (channel.topic ?? '').split(':');
   return tag === 'ticket' ? { ownerId, type, locale: locale || 'en' } : null;
 };
+
+// Anti-spam: when each member opened their tickets (last 24 h). Staff are never limited.
+const opens = new Map(); // userId -> [timestamps]
+const DAY = 24 * 60 * 60 * 1000;
+function spamCheck(member, locale) {
+  if (isStaff(member)) return null;
+  const now = Date.now();
+  const list = (opens.get(member.id) ?? []).filter((ts) => now - ts < DAY);
+  opens.set(member.id, list);
+  const wait = settings.cooldown * 60_000 - (now - (list[list.length - 1] ?? 0));
+  if (settings.cooldown > 0 && wait > 0) return translate(locale, 'cooldown').replace('{min}', Math.ceil(wait / 60_000));
+  if (settings.maxPerDay > 0 && list.length >= settings.maxPerDay) {
+    return translate(locale, 'dailyTickets').replace('{n}', settings.maxPerDay).replace('{h}', Math.ceil((DAY - (now - list[0])) / 3_600_000));
+  }
+  return null;
+}
 
 const colorOf = (hex) => {
   const n = parseInt(String(hex || '').replace('#', ''), 16);
@@ -224,6 +242,8 @@ const components = {
     if (open.size >= settings.maxOpen) {
       return i.reply({ embeds: [errorEmbed(`You already have an open ticket: ${open.first()}`)], ephemeral: true });
     }
+    const spam = spamCheck(i.member, i.locale);
+    if (spam) return i.reply({ embeds: [errorEmbed(spam)], ephemeral: true });
     await i.deferReply({ ephemeral: true });
 
     const overwrites = [
@@ -299,6 +319,7 @@ const components = {
       embeds: [embed],
       components: [ticketButtons()],
     });
+    opens.set(i.user.id, [...(opens.get(i.user.id) ?? []), Date.now()]);
     await i.editReply(`✅ Your ticket has been created: ${channel}`);
   },
 
@@ -381,6 +402,8 @@ function update(guild, body) {
     categoryId: cat?.type === ChannelType.GuildCategory ? cat.id : '',
     logChannelId: log?.isTextBased() ? log.id : '',
     maxOpen: Math.min(10, Math.max(1, Number(s.maxOpen) || 1)),
+    cooldown: Math.min(1440, Math.max(0, Math.round(Number(s.cooldown) || 0))),
+    maxPerDay: Math.min(100, Math.max(0, Math.round(Number(s.maxPerDay) || 0))),
     panel: {
       title: str(s.panel?.title, 256) || defaults.panel.title,
       description: str(s.panel?.description, 3000),

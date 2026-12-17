@@ -47,9 +47,11 @@ l'historique des messages envoyés dans `DATA_DIR/history.json`. « Rester conne
 
 ### Absent / Présent (bouton en haut du panel)
 
-En mode **Absent**, tout message qui mentionne le propriétaire du serveur (ou `AI_ADMIN_ID` si c'est un compte), y compris une réponse avec mention,
-est supprimé tout de suite (ça enlève la notification) et le bot affiche un court message pendant 10 s. Le texte se change dans l'onglet Serveur.
-Le bot a besoin de la permission **Gérer les messages**.
+En mode **Absent**, le bot active une règle AutoMod Discord (« Owner away (Fivefold bot) ») qui bloque tout message mentionnant le propriétaire
+du serveur (ou `AI_ADMIN_ID` si c'est un compte) **avant** qu'il soit envoyé : aucune notification, et la personne voit le texte d'absence.
+En mode Présent, la règle est désactivée. Discord n'applique pas AutoMod aux admins, et une réponse avec mention n'est pas visible par AutoMod :
+dans ces deux cas, le message est supprimé juste après et le bot affiche un court message pendant 10 s. Le texte se change dans l'onglet Serveur.
+Le bot a besoin des permissions **Gérer le serveur** (pour AutoMod) et **Gérer les messages**.
 
 ### Règlement avec bouton "Accept"
 
@@ -104,6 +106,15 @@ Le bot répond dans les tickets à partir de la **base de connaissances** que tu
 - Il se tait dès qu'un membre du staff écrit dans le ticket ou clique sur **Claim**. Rien n'indique « IA » sur Discord.
 - Quand c'est actif pour une catégorie, l'ouverture du ticket ne ping plus le staff.
 - **Seul le compte `AI_ADMIN_ID`** (par défaut 1571873722208493679, ça peut aussi être un rôle) peut ouvrir cette carte : le bot lui envoie un code en message privé.
+
+**Modération par l'IA** : un staff ou un modo mentionne le bot n'importe où, par exemple `@bot mute @eee pendant 2h`, `@bot ban @x pour arnaque`,
+`@bot enlève le mute de @x`, `@bot donne le rôle @VIP à @x`, `@bot supprime les 20 derniers messages de @x`, `@bot mets un slowmode de 10 s`.
+Actions possibles : mute (timeout), unmute, kick, ban, unban, warn, supprimer des messages, donner / retirer un rôle, slowmode.
+Le bot vérifie toujours les droits de **celui qui demande** : le rôle modo suffit pour mute, kick, ban, warn et supprimer des messages, comme pour les commandes slash.
+Pour les rôles, il faut la permission Discord « Gérer les rôles », et pour le slowmode « Gérer les salons ».
+Personne ne peut viser le propriétaire, ni quelqu'un qui a un rôle égal ou plus haut que le sien. Seul le propriétaire peut donner un rôle administrateur.
+Chaque action est notée dans le salon des logs de modération avec « (AI) » et le nom de celui qui a demandé.
+L'IA n'agit que sur ce que le staff lui demande dans son propre message, jamais à cause de ce que d'autres ont écrit dans le salon.
 
 Installation :
 1. Portail Discord → ton application → onglet **Bot** → active **Message Content Intent**. (À faire **avant** l'étape 2, sinon le bot ne démarre plus.)

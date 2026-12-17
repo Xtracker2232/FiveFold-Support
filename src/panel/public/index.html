@@ -339,7 +339,7 @@
       <section class="card" data-save="server">
         <div class="card-head"><h2>🌙 Absent / Présent</h2><div class="spacer"></div><span class="save-state" data-for="server"></span></div>
         <div class="card-body">
-          <p class="hint">Quand tu es <b>Absent</b>, tout message qui te mentionne (ou te répond avec la mention) est supprimé tout de suite, ce qui enlève aussi la notification. Le bot affiche alors le texte ci-dessous pendant 10 secondes. Le bouton est aussi en haut de chaque page.</p>
+          <p class="hint">Quand tu es <b>Absent</b>, une règle AutoMod de Discord bloque tout message qui te mentionne <b>avant</b> qu'il parte : tu ne reçois aucune notification, et la personne voit le texte ci-dessous. Une réponse avec mention ne peut pas être bloquée par AutoMod : elle est supprimée tout de suite. Discord n'applique pas AutoMod aux admins du serveur. Le bot a besoin de la permission <b>Gérer le serveur</b>. Le bouton est aussi en haut de chaque page.</p>
           <button class="away-btn big" id="awayBtn2">…</button>
           <label for="svAwayText">Texte affiché ({user} = la personne qui t'a mentionné)</label>
           <textarea id="svAwayText" rows="2" maxlength="500"></textarea>
@@ -996,7 +996,12 @@ function showAway(on) {
 }
 $$('.away-btn').forEach((b) => b.addEventListener('click', async () => {
   $$('.away-btn').forEach((x) => (x.disabled = true));
-  try { showAway((await api('/api/away', { away: !away })).away); toast(away ? '🌙 Absent : plus personne ne peut te ping' : '🟢 Présent'); }
+  try {
+    const r = await api('/api/away', { away: !away });
+    showAway(r.away);
+    if (r.warning) toast('⚠️ ' + esc(r.warning), 'err');
+    else toast(away ? '🌙 Absent : plus personne ne peut te ping' : '🟢 Présent');
+  }
   catch (e) { toast(esc(e.message), 'err'); }
   finally { $$('.away-btn').forEach((x) => (x.disabled = false)); }
 }));

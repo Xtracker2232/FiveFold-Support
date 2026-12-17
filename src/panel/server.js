@@ -17,6 +17,7 @@ const tickets = require('../commands/tickets');
 const serverSettings = require('../serverSettings');
 const panelCode = require('../panelCode');
 const backup = require('../backup');
+const away = require('../away');
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const checkPassword = (given) => crypto.timingSafeEqual(hash(given ?? ''), hash(config.panel.password));
@@ -205,14 +206,20 @@ module.exports = function startPanel(client) {
     try {
       const guild = getGuild();
       if (!guild) throw new Error('Le bot n\'est pas sur le serveur choisi (GUILD_ID)');
-      res.json(serverSettings.update(guild, req.body));
+      const before = serverSettings.get().awayText;
+      const saved = serverSettings.update(guild, req.body);
+      if (saved.awayText !== before) away.syncAutomod(guild); // text shown by the AutoMod block
+      res.json(saved);
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
   });
 
   // Away / present button (top bar): while away, pings of the owner are deleted
-  app.post('/api/away', (req, res) => res.json({ away: serverSettings.setAway(req.body?.away).ownerAway }));
+  app.post('/api/away', async (req, res) => {
+    const on = serverSettings.setAway(req.body?.away).ownerAway;
+    res.json({ away: on, warning: await away.syncAutomod(getGuild()) });
+  });
 
   // Tickets: settings, "open a ticket" message, open tickets
   const guarded = (fn) => async (req, res) => {

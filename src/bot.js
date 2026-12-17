@@ -49,7 +49,10 @@ client.once(Events.ClientReady, async (c) => {
   c.user.setActivity('Fivefold Studio games', { type: ActivityType.Playing });
 
   const guild = c.guilds.cache.get(config.guildId);
-  if (guild) await registerCommands(guild);
+  if (guild) {
+    await registerCommands(guild);
+    away.syncAutomod(guild); // away mode survives a restart
+  }
   else console.error('❌ The bot is not in the server set in GUILD_ID (invite it, commands will register automatically)');
 
   startPanel(client);

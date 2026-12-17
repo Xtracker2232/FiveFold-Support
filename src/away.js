@@ -1,6 +1,7 @@
 // "Away" mode (button in the web panel). A bot cannot take back a ping once a message is sent, so while away:
 // 1. a Discord AutoMod rule ("Owner away") blocks any message that contains a mention of the owner BEFORE it is
-//    sent: no notification at all, and the sender sees the away text. (Discord does not apply AutoMod to admins.)
+//    sent: no notification at all. The bot then posts the away text in the channel for 10 s, mentioning the sender.
+//    (Discord does not apply AutoMod to admins.)
 // 2. for what AutoMod cannot see (a reply with ping on, a message from an admin), the message is deleted
 //    and the bot posts a short notice that deletes itself.
 // Protected: the server owner, and AI_ADMIN_ID when it is an account (not a role).
@@ -13,6 +14,7 @@ const config = require('./config');
 const serverSettings = require('./serverSettings');
 
 const RULE = 'Owner away (Fivefold bot)';
+let ruleId = '';
 const owners = (guild) => [...new Set([guild.ownerId, config.aiAdminId])].filter((id) => /^\d+$/.test(id || '') && !guild.roles.cache.has(id));
 
 // AutoMod shows this to the person whose message is blocked (150 characters max, no mentions)
@@ -25,6 +27,7 @@ async function syncAutomod(guild) {
   const on = serverSettings.get().ownerAway;
   try {
     const rule = (await guild.autoModerationRules.fetch()).find((r) => r.name === RULE);
+    if (rule) ruleId = rule.id;
     if (!rule && !on) return '';
     const data = {
       triggerMetadata: { regexPatterns: owners(guild).map((id) => `<@!?${id}>`) },
@@ -34,12 +37,12 @@ async function syncAutomod(guild) {
     };
     if (rule) await rule.edit(data);
     else {
-      await guild.autoModerationRules.create({
+      ruleId = (await guild.autoModerationRules.create({
         name: RULE,
         eventType: AutoModerationRuleEventType.MessageSend,
         triggerType: AutoModerationRuleTriggerType.Keyword,
         ...data,
-      });
+      })).id;
     }
     return '';
   } catch (err) {
@@ -50,6 +53,28 @@ async function syncAutomod(guild) {
   }
 }
 
+// Posts the away text for 10 s in the channel, mentioning the person (at most once per person and channel every 10 s)
+const recent = new Map();
+function notice(channel, user) {
+  const key = `${channel.id}:${user.id}`;
+  if (Date.now() - (recent.get(key) || 0) < 10_000) return;
+  recent.set(key, Date.now());
+  channel
+    .send({ content: serverSettings.awayText(user), allowedMentions: { users: [user.id] } })
+    .then((m) => setTimeout(() => m.delete().catch(() => {}), 10_000))
+    .catch(() => {});
+}
+
+// AutoMod just blocked a ping of the owner: tell the person, right in the channel
+async function onBlocked(execution) {
+  if (execution.guild.id !== config.guildId || !serverSettings.get().ownerAway) return;
+  if (execution.action.type !== AutoModerationActionType.BlockMessage) return;
+  if (execution.ruleId !== ruleId && execution.autoModerationRule?.name !== RULE) return;
+  const channel = execution.channel ?? (await execution.guild.channels.fetch(execution.channelId).catch(() => null));
+  const user = execution.user ?? (await execution.guild.client.users.fetch(execution.userId).catch(() => null));
+  if (channel?.isTextBased() && user) notice(channel, user);
+}
+
 function onMessage(message) {
   const s = serverSettings.get();
   if (!s.ownerAway || message.author.bot || !message.guild || message.guild.id !== config.guildId) return false;
@@ -58,11 +83,8 @@ function onMessage(message) {
   if (!ids.some((id) => message.mentions.users.has(id))) return false; // also true for a reply with ping on
 
   message.delete().catch((e) => console.error('🌙 Away: cannot delete the ping:', e.message));
-  message.channel
-    .send({ content: serverSettings.awayText(message.author), allowedMentions: { users: [message.author.id] } })
-    .then((m) => setTimeout(() => m.delete().catch(() => {}), 10_000))
-    .catch(() => {});
+  notice(message.channel, message.author);
   return true;
 }
 
-module.exports = { onMessage, syncAutomod };
+module.exports = { onMessage, onBlocked, syncAutomod };

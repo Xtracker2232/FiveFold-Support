@@ -21,12 +21,15 @@ const client = new Client({
     GatewayIntentBits.GuildMembers,
     // messages (mentions only, no text) for the "away" mode that blocks pings of the owner
     GatewayIntentBits.GuildMessages,
+    // AutoMod blocked a ping of the owner (away mode): the bot then posts the away text
+    GatewayIntentBits.AutoModerationExecution,
     // AI ticket answers read the text: only asked when ANTHROPIC_API_KEY is set, because
     // "Message Content Intent" must then be turned on in the Discord developer portal (Bot tab)
     ...(ai.enabled ? [GatewayIntentBits.MessageContent] : []),
   ],
 });
 
+client.on(Events.AutoModerationActionExecution, (execution) => away.onBlocked(execution).catch(console.error));
 client.on(Events.MessageCreate, (message) => {
   if (away.onMessage(message)) return;
   if (ai.enabled) ai.onMessage(message);

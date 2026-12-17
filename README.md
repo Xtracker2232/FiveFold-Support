@@ -48,7 +48,7 @@ l'historique des messages envoyés dans `DATA_DIR/history.json`. « Rester conne
 ### Absent / Présent (bouton en haut du panel)
 
 En mode **Absent**, le bot active une règle AutoMod Discord (« Owner away (Fivefold bot) ») qui bloque tout message mentionnant le propriétaire
-du serveur (ou `AI_ADMIN_ID` si c'est un compte) **avant** qu'il soit envoyé : aucune notification, et la personne voit le texte d'absence.
+du serveur (ou `AI_ADMIN_ID` si c'est un compte) **avant** qu'il soit envoyé : aucune notification. Le bot écrit alors le texte d'absence dans le salon, en mentionnant la personne, pendant 10 s.
 En mode Présent, la règle est désactivée. Discord n'applique pas AutoMod aux admins, et une réponse avec mention n'est pas visible par AutoMod :
 dans ces deux cas, le message est supprimé juste après et le bot affiche un court message pendant 10 s. Le texte se change dans l'onglet Serveur.
 Le bot a besoin des permissions **Gérer le serveur** (pour AutoMod) et **Gérer les messages**.

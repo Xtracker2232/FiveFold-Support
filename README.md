@@ -27,7 +27,8 @@ Les commandes slash sont enregistrées automatiquement à chaque démarrage.
    Ne mets **pas** `PANEL_HOST` ni `PANEL_PORT` : Railway fournit `PORT` tout seul.
 3. Onglet **Settings → Networking → Generate Domain** : ça te donne l'adresse HTTPS du panel.
 4. (Recommandé) Clic droit sur le service → **Attach Volume**, monté sur `/data`, puis ajoute la variable `DATA_DIR=/data`.
-   Sans ça, les warnings sont effacés à chaque redéploiement.
+   Sans Volume, les réglages sont quand même gardés : le bot en copie tous les fichiers dans le salon privé `#fivefold-backup`
+   (créé tout seul, toutes les 30 s s'il y a un changement) et les récupère au démarrage s'ils ont disparu. Ne supprime pas ce salon.
 
 Chaque `git push` sur `main` redéploie le bot automatiquement.
 Le panel est alors public sur Internet : mets un `PANEL_PASSWORD` long (20+ caractères).
@@ -39,6 +40,16 @@ Choisis le salon, écris le message (texte et/ou embed avec titre, couleur, imag
 
 Par défaut le panel n'est accessible que depuis ton PC. Pour y accéder ailleurs, mets `PANEL_HOST=0.0.0.0`
 — mais alors utilise un mot de passe long, et idéalement passe par HTTPS (ex. Cloudflare Tunnel).
+
+Le panel est rangé en onglets (Messages, Serveur, Tickets, Roblox, IA). **Tout s'enregistre tout seul** à chaque changement, sans bouton :
+l'état (« ✓ enregistré » ou l'erreur) s'affiche en haut de chaque carte. Le brouillon du message et l'onglet ouvert sont gardés dans le navigateur,
+l'historique des messages envoyés dans `DATA_DIR/history.json`. « Rester connecté » garde le mot de passe sur l'appareil.
+
+### Absent / Présent (bouton en haut du panel)
+
+En mode **Absent**, tout message qui mentionne le propriétaire du serveur (ou `AI_ADMIN_ID` si c'est un compte), y compris une réponse avec mention,
+est supprimé tout de suite (ça enlève la notification) et le bot affiche un court message pendant 10 s. Le texte se change dans l'onglet Serveur.
+Le bot a besoin de la permission **Gérer les messages**.
 
 ### Règlement avec bouton "Accept"
 

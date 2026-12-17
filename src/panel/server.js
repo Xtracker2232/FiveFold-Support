@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const express = require('express');
@@ -15,6 +16,7 @@ const ai = require('../ai');
 const tickets = require('../commands/tickets');
 const serverSettings = require('../serverSettings');
 const panelCode = require('../panelCode');
+const backup = require('../backup');
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const checkPassword = (given) => crypto.timingSafeEqual(hash(given ?? ''), hash(config.panel.password));
@@ -97,7 +99,12 @@ module.exports = function startPanel(client) {
     return;
   }
 
-  const history = []; // last messages sent from the panel (memory only)
+  // last messages sent from the panel, kept in DATA_DIR/history.json
+  const historyFile = path.join(config.dataDir, 'history.json');
+  let history = [];
+  try {
+    history = JSON.parse(fs.readFileSync(historyFile, 'utf8'));
+  } catch {}
   const app = express();
   app.use(express.json({ limit: '200kb' }));
   app.use(express.static(path.join(__dirname, 'public')));
@@ -139,6 +146,8 @@ module.exports = function startPanel(client) {
       channels,
       roles,
       history,
+      owner: { away: serverSettings.get().ownerAway },
+      backup: { ...backup.status(), volume: Boolean(process.env.DATA_DIR) },
     });
   });
 
@@ -168,6 +177,8 @@ module.exports = function startPanel(client) {
         at: Date.now(),
       });
       history.length = Math.min(history.length, 20);
+      fs.mkdirSync(config.dataDir, { recursive: true });
+      fs.writeFileSync(historyFile, JSON.stringify(history, null, 2));
       console.log(`📨 Panel message sent in #${channel.name}`);
       res.json({ ok: true, url: msg.url, history });
     } catch (err) {
@@ -199,6 +210,9 @@ module.exports = function startPanel(client) {
       res.status(400).json({ error: err.message });
     }
   });
+
+  // Away / present button (top bar): while away, pings of the owner are deleted
+  app.post('/api/away', (req, res) => res.json({ away: serverSettings.setAway(req.body?.away).ownerAway }));
 
   // Tickets: settings, "open a ticket" message, open tickets
   const guarded = (fn) => async (req, res) => {

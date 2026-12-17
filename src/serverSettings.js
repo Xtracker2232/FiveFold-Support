@@ -12,6 +12,8 @@ const defaults = {
   welcomeEnabled: true,
   welcomeText: '**{name}** has joined the server.',
   welcomeAvatar: true,
+  ownerAway: false,
+  awayText: '🌙 {user}, the owner is away right now, please don\'t ping them. Open a ticket if you need help.',
 };
 let settings = load();
 function load() {
@@ -39,6 +41,8 @@ function update(guild, body) {
   next.welcomeEnabled = Boolean(s.welcomeEnabled);
   next.welcomeText = typeof s.welcomeText === 'string' && s.welcomeText.trim() ? s.welcomeText.trim().slice(0, 2000) : defaults.welcomeText;
   next.welcomeAvatar = Boolean(s.welcomeAvatar);
+  if ('ownerAway' in s) next.ownerAway = Boolean(s.ownerAway);
+  if ('awayText' in s) next.awayText = typeof s.awayText === 'string' && s.awayText.trim() ? s.awayText.trim().slice(0, 500) : defaults.awayText;
   if (next.autoroleId) {
     const role = guild.roles.cache.get(next.autoroleId);
     if (role.managed) throw new Error('Ce rôle est géré par une intégration, le bot ne peut pas le donner');
@@ -47,11 +51,22 @@ function update(guild, body) {
     }
   }
   settings = next;
+  save();
+  return settings;
+}
+function save() {
   fs.mkdirSync(config.dataDir, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   apply();
+}
+
+// Away / present button: no other setting is checked or changed
+function setAway(on) {
+  settings = { ...settings, ownerAway: Boolean(on) };
+  save();
   return settings;
 }
+const awayText = (user) => settings.awayText.replaceAll('{user}', `${user}`);
 
 // {user} = mention, {name} = display name, {server} = server name, {count} = member count
 const welcomeText = (member) =>
@@ -61,4 +76,4 @@ const welcomeText = (member) =>
     .replaceAll('{server}', member.guild.name)
     .replaceAll('{count}', String(member.guild.memberCount));
 
-module.exports = { get, update, welcomeText };
+module.exports = { get, update, setAway, welcomeText, awayText };

@@ -262,6 +262,15 @@ async function panelInfo() {
 }
 
 function update(body) {
+  const before = structuredClone(settings);
+  try {
+    return apply(body);
+  } catch (err) {
+    settings = before;
+    throw err;
+  }
+}
+function apply(body) {
   const s = body ?? {};
   const txt = (v, max, d) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : d);
   const guild = client.guilds.cache.get(config.guildId);

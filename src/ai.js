@@ -373,14 +373,17 @@ function panelInfo() {
 
 function update(body) {
   const s = body ?? {};
-  settings.enabled = Boolean(s.enabled);
-  settings.model = MODELS[s.model] ? s.model : defaults.model;
-  settings.types = Object.fromEntries(Object.keys(TYPES).map((ty) => [ty, Boolean(s.types?.[ty])]));
-  settings.maxReplies = Math.min(50, Math.max(1, Number(s.maxReplies) || defaults.maxReplies));
-  settings.dailyReplies = Math.min(500, Math.max(0, Math.round(Number(s.dailyReplies) || 0)));
-  settings.knowledge = typeof s.knowledge === 'string' ? s.knowledge.slice(0, 100_000) : settings.knowledge;
-  if (settings.enabled && !KEY) throw new Error('Ajoute la variable ANTHROPIC_API_KEY sur Railway');
-  if (settings.enabled && !settings.knowledge.trim()) throw new Error('Remplis la base de connaissances avant d\'activer l\'IA');
+  const next = {
+    enabled: Boolean(s.enabled),
+    model: MODELS[s.model] ? s.model : defaults.model,
+    types: Object.fromEntries(Object.keys(TYPES).map((ty) => [ty, Boolean(s.types?.[ty])])),
+    maxReplies: Math.min(50, Math.max(1, Number(s.maxReplies) || defaults.maxReplies)),
+    dailyReplies: Math.min(500, Math.max(0, Math.round(Number(s.dailyReplies) || 0))),
+    knowledge: typeof s.knowledge === 'string' ? s.knowledge.slice(0, 100_000) : settings.knowledge,
+  };
+  if (next.enabled && !KEY) throw new Error('Ajoute la variable ANTHROPIC_API_KEY sur Railway');
+  if (next.enabled && !next.knowledge.trim()) throw new Error('Remplis la base de connaissances avant d\'activer l\'IA');
+  settings = next;
   save();
   return panelInfo();
 }

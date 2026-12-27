@@ -1,37 +1,27 @@
-// Server settings set from the web panel ("Réglages du serveur" card), saved in DATA_DIR/server.json.
-// First start: taken from the environment variables. They are written into config, where the bot reads them.
+// Settings of each server, set from the web panel ("Serveur" tab), saved in DATA_DIR/server*.json.
+// First start: the main server (GUILD_ID) takes them from the environment variables, the others start empty.
 // AI_ADMIN_ID stays an environment variable on purpose: the panel password must not be enough to give AI access.
-const fs = require('node:fs');
-const path = require('node:path');
 const config = require('./config');
+const { perGuild, isMain } = require('./store');
 
-const file = path.join(config.dataDir, 'server.json');
 const KEYS = ['welcomeChannelId', 'autoroleId', 'modLogChannelId', 'modRoleId', 'memberRoleId', 'announceChannelId', 'suggestionChannelId'];
 const defaults = {
-  ...Object.fromEntries(KEYS.map((k) => [k, config[k] || ''])),
   welcomeEnabled: true,
   welcomeText: '**{name}** has joined the server.',
   welcomeAvatar: true,
   ownerAway: false,
   awayText: '🌙 {user}, the owner is away right now, please don\'t ping them. Open a ticket if you need help.',
 };
-let settings = load();
-function load() {
-  try {
-    return { ...defaults, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
-  } catch {
-    return structuredClone(defaults);
-  }
-}
-const apply = () => KEYS.forEach((k) => (config[k] = settings[k]));
-apply();
-
-const get = () => settings;
+const { get, set } = perGuild('server', (saved, guildId) => ({
+  ...Object.fromEntries(KEYS.map((k) => [k, (isMain(guildId) && config[k]) || ''])),
+  ...defaults,
+  ...saved,
+}));
 
 // Each id must exist on the server: roles for *RoleId / autoroleId, text channels for *ChannelId
 function update(guild, body) {
   const s = body ?? {};
-  const next = { ...settings };
+  const next = { ...get(guild.id) };
   for (const k of KEYS) {
     const id = typeof s[k] === 'string' ? s[k].trim() : '';
     const ok = k.endsWith('ChannelId') ? guild.channels.cache.get(id)?.isTextBased() : guild.roles.cache.has(id) && id !== guild.id;
@@ -50,27 +40,16 @@ function update(guild, body) {
       throw new Error(`Place le rôle du bot au-dessus de « ${role.name} » (Paramètres du serveur → Rôles), sinon l'autorole ne marchera pas`);
     }
   }
-  settings = next;
-  save();
-  return settings;
-}
-function save() {
-  fs.mkdirSync(config.dataDir, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
-  apply();
+  return set(guild.id, next);
 }
 
 // Away / present button: no other setting is checked or changed
-function setAway(on) {
-  settings = { ...settings, ownerAway: Boolean(on) };
-  save();
-  return settings;
-}
-const awayText = (user) => settings.awayText.replaceAll('{user}', `${user}`);
+const setAway = (guildId, on) => set(guildId, { ...get(guildId), ownerAway: Boolean(on) });
+const awayText = (guildId, user) => get(guildId).awayText.replaceAll('{user}', `${user}`);
 
 // {user} = mention, {name} = display name, {server} = server name, {count} = member count
 const welcomeText = (member) =>
-  settings.welcomeText
+  get(member.guild.id).welcomeText
     .replaceAll('{user}', `${member}`)
     .replaceAll('{name}', member.user.displayName)
     .replaceAll('{server}', member.guild.name)

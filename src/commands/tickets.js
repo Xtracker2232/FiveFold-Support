@@ -1,5 +1,3 @@
-const fs = require('node:fs');
-const path = require('node:path');
 const {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -8,6 +6,9 @@ const {
   ButtonBuilder,
   ButtonStyle,
   StringSelectMenuBuilder,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
   ChannelType,
   AttachmentBuilder,
   OverwriteType,
@@ -15,57 +16,11 @@ const {
 const { errorEmbed, successEmbed, isStaff, getTextChannel } = require('../utils');
 const config = require('../config');
 const translate = require('../i18n');
+const ticketSettings = require('../ticketSettings');
 
-// ---------- settings (web panel → "Tickets" card), saved in DATA_DIR/tickets.json ----------
-const file = path.join(config.dataDir, 'tickets.json');
-const defaults = {
-  staffRoleId: config.staffRoleId || '',
-  categoryId: config.ticketCategoryId || '',
-  logChannelId: config.modLogChannelId || '',
-  maxOpen: 1,
-  cooldown: 10, // minutes between two tickets of the same member (0 = off)
-  maxPerDay: 5, // tickets a member can open in 24 h (0 = no limit)
-  panel: {
-    title: '🎫 Support Center',
-    description: 'Need help from the team? Pick a category below and a **private ticket** will be created for you.',
-    footer: 'Please do not open tickets for no reason.',
-    placeholder: '📩 Choose a category to open a ticket',
-    color: '#7c5cff',
-  },
-  welcome:
-    'Hi {user}, thanks for reaching out!\n\nPlease describe your request with as much detail as possible ' +
-    '(screenshots, Roblox username, game name...). A staff member will answer soon.',
-  types: [
-    { id: 'bug', label: 'Bug report', emoji: '🐛', description: 'Something is broken in one of our games' },
-    { id: 'report', label: 'Player report', emoji: '🚨', description: 'Report a cheater or rule breaker' },
-    { id: 'partner', label: 'Partnership', emoji: '🤝', description: 'Collabs, partnerships, business' },
-    { id: 'other', label: 'Other', emoji: '❓', description: 'Any other question' },
-  ],
-};
-let settings = load();
-function load() {
-  try {
-    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { ...defaults, ...s, panel: { ...defaults.panel, ...s.panel } };
-  } catch {
-    return structuredClone(defaults);
-  }
-}
-// Live object { id: { label, emoji, description } }, kept in sync with settings.types (other modules hold a reference)
-const TYPES = {};
-function apply() {
-  for (const k of Object.keys(TYPES)) delete TYPES[k];
-  for (const ty of settings.types) TYPES[ty.id] = { label: ty.label, emoji: ty.emoji, description: ty.description };
-  // shortcut: the rest of the bot (staff checks, pings) reads these from config
-  config.staffRoleId = settings.staffRoleId;
-  config.ticketCategoryId = settings.categoryId;
-}
-apply();
-function save() {
-  fs.mkdirSync(config.dataDir, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
-  apply();
-}
+// Colour of the "form answers" message (one step from the brand colour: invisible), so ai.js can recognise it
+const FORM_COLOR = config.color - 2;
+const MAX_QUESTIONS = 5; // Discord allows 5 fields in a popup
 
 // The channel topic stores the ticket owner, type and Discord language: "ticket:<userId>:<type>:<locale>"
 const ticketInfo = (channel) => {
@@ -74,13 +29,15 @@ const ticketInfo = (channel) => {
 };
 
 // Anti-spam: when each member opened their tickets (last 24 h). Staff are never limited.
-const opens = new Map(); // userId -> [timestamps]
+const opens = new Map(); // "guildId:userId" -> [timestamps]
 const DAY = 24 * 60 * 60 * 1000;
 function spamCheck(member, locale) {
   if (isStaff(member)) return null;
+  const settings = ticketSettings.get(member.guild.id);
+  const key = `${member.guild.id}:${member.id}`;
   const now = Date.now();
-  const list = (opens.get(member.id) ?? []).filter((ts) => now - ts < DAY);
-  opens.set(member.id, list);
+  const list = (opens.get(key) ?? []).filter((ts) => now - ts < DAY);
+  opens.set(key, list);
   const wait = settings.cooldown * 60_000 - (now - (list[list.length - 1] ?? 0));
   if (settings.cooldown > 0 && wait > 0) return translate(locale, 'cooldown').replace('{min}', Math.ceil(wait / 60_000));
   if (settings.maxPerDay > 0 && list.length >= settings.maxPerDay) {
@@ -108,6 +65,7 @@ function ticketButtons(claimedBy) {
 
 // The "open a ticket" message (posted with /ticket-panel or from the web panel)
 function panelMessage(guild) {
+  const settings = ticketSettings.get(guild.id);
   const p = settings.panel;
   const embed = new EmbedBuilder()
     .setColor(colorOf(p.color))
@@ -151,7 +109,7 @@ async function closeTicket(channel, closedBy) {
   const info = ticketInfo(channel);
   if (!info) throw new Error('Ce salon n\'est pas un ticket');
   await channel.send(`🔒 Ticket closed by ${closedBy}. This channel will be deleted in 5 seconds.`).catch(() => {});
-  const log = await getTextChannel(channel.guild, settings.logChannelId);
+  const log = await getTextChannel(channel.guild, ticketSettings.get(channel.guild.id).logChannelId);
   if (log) {
     const embed = new EmbedBuilder()
       .setColor(0x8a8aa0)
@@ -234,93 +192,149 @@ async function checkTicketAccess(i) {
   return info;
 }
 
-const components = {
-  async ticket_type(i) {
-    const type = TYPES[i.values[0]] ? i.values[0] : settings.types[settings.types.length - 1]?.id;
-    if (!type) return i.reply({ embeds: [errorEmbed('Tickets are not set up yet.')], ephemeral: true });
-    const open = i.guild.channels.cache.filter((c) => ticketInfo(c)?.ownerId === i.user.id);
-    if (open.size >= settings.maxOpen) {
-      return i.reply({ embeds: [errorEmbed(`You already have an open ticket: ${open.first()}`)], ephemeral: true });
-    }
-    const spam = spamCheck(i.member, i.locale);
-    if (spam) return i.reply({ embeds: [errorEmbed(spam)], ephemeral: true });
-    await i.deferReply({ ephemeral: true });
+// Why this member cannot open a ticket right now, or null
+function refusal(i) {
+  const open = i.guild.channels.cache.filter((c) => ticketInfo(c)?.ownerId === i.user.id);
+  if (open.size >= ticketSettings.get(i.guild.id).maxOpen) return `You already have an open ticket: ${open.first()}`;
+  return spamCheck(i.member, i.locale);
+}
 
-    const overwrites = [
-      { id: i.guild.roles.everyone.id, type: OverwriteType.Role, deny: [PermissionFlagsBits.ViewChannel] },
-      {
-        id: i.user.id,
-        type: OverwriteType.Member,
-        allow: [
-          PermissionFlagsBits.ViewChannel,
-          PermissionFlagsBits.SendMessages,
-          PermissionFlagsBits.AttachFiles,
-          PermissionFlagsBits.ReadMessageHistory,
-        ],
-      },
-      {
-        id: i.client.user.id,
-        type: OverwriteType.Member,
-        allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.SendMessages],
-      },
-    ];
-    const staffRole = settings.staffRoleId ? i.guild.roles.cache.get(settings.staffRoleId.trim()) : null;
-    if (settings.staffRoleId && !staffRole) {
-      console.warn(`⚠️ Ticket staff role "${settings.staffRoleId}" is not a role of this server, staff won't see tickets`);
-    }
-    if (staffRole) {
-      overwrites.push({
-        id: staffRole.id,
-        type: OverwriteType.Role,
-        allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
-      });
-    }
+// Popup with the questions of a category. Each field's customId is "<number>:<question>": the answers keep
+// the question that was really asked, even if the form is changed in the panel meanwhile.
+function ticketForm(type) {
+  return new ModalBuilder()
+    .setCustomId(`ticket_form:${type.id}`)
+    .setTitle(type.label.slice(0, 45))
+    .addComponents(
+      type.questions.map((q, n) => {
+        const input = new TextInputBuilder()
+          .setCustomId(`${n}:${q.label}`)
+          .setLabel(q.label)
+          .setStyle(q.long ? TextInputStyle.Paragraph : TextInputStyle.Short)
+          .setRequired(q.required)
+          .setMaxLength(q.long ? 700 : 200); // 5 answers fit in one embed (4096)
+        if (q.placeholder) input.setPlaceholder(q.placeholder);
+        return new ActionRowBuilder().addComponents(input);
+      }),
+    );
+}
 
-    // Only use the ticket category if it really is a category, otherwise create at the top
-    const category = settings.categoryId ? await i.guild.channels.fetch(settings.categoryId).catch(() => null) : null;
-    if (settings.categoryId && category?.type !== ChannelType.GuildCategory) {
-      console.warn('⚠️ The ticket category is not a category, creating ticket without category');
-    }
+// Creates the ticket channel. answers = [{ question, answer }] from the form (empty when there is no form)
+async function openTicket(i, t, answers = []) {
+  const settings = ticketSettings.get(i.guild.id);
+  const type = t.id;
+  await i.deferReply({ ephemeral: true });
 
-    const t = TYPES[type];
-    let channel;
-    try {
-      channel = await i.guild.channels.create({
-        name: `${type}-${i.user.username}`.toLowerCase().slice(0, 90),
-        type: ChannelType.GuildText,
-        parent: category?.type === ChannelType.GuildCategory ? category.id : null,
-        topic: `ticket:${i.user.id}:${type}:${i.locale}`,
-        permissionOverwrites: overwrites,
-      });
-    } catch (err) {
-      console.error('Ticket creation failed:', err);
-      return i.editReply({
-        embeds: [
-          errorEmbed(
-            `Could not create your ticket: \`${err.message}\`\n` +
-              'Staff: make sure the bot has **Administrator** (or Manage Channels + Manage Roles) ' +
-              'and that the staff role / ticket category in the web panel are correct.',
-          ),
-        ],
-      });
-    }
-
-    // automatic answers on: the staff is pinged only if needed (button or unknown answer)
-    const auto = require('../ai').handles(type);
-    const embed = new EmbedBuilder()
-      .setColor(config.color)
-      .setTitle(`${t.emoji} ${t.label}`)
-      .setDescription(
-        (auto ? `${i.user} 👋\n\n${translate(i.locale, 'welcome')}` : settings.welcome.replaceAll('{user}', `${i.user}`)).slice(0, 4096),
-      )
-      .setTimestamp();
-    await channel.send({
-      content: `${i.user}${staffRole && !auto ? ` ${staffRole}` : ''}`,
-      embeds: [embed],
-      components: [ticketButtons()],
+  const overwrites = [
+    { id: i.guild.roles.everyone.id, type: OverwriteType.Role, deny: [PermissionFlagsBits.ViewChannel] },
+    {
+      id: i.user.id,
+      type: OverwriteType.Member,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.ReadMessageHistory,
+      ],
+    },
+    {
+      id: i.client.user.id,
+      type: OverwriteType.Member,
+      allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.SendMessages],
+    },
+  ];
+  const staffRole = settings.staffRoleId ? i.guild.roles.cache.get(settings.staffRoleId.trim()) : null;
+  if (settings.staffRoleId && !staffRole) {
+    console.warn(`⚠️ Ticket staff role "${settings.staffRoleId}" is not a role of this server, staff won't see tickets`);
+  }
+  if (staffRole) {
+    overwrites.push({
+      id: staffRole.id,
+      type: OverwriteType.Role,
+      allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
     });
-    opens.set(i.user.id, [...(opens.get(i.user.id) ?? []), Date.now()]);
-    await i.editReply(`✅ Your ticket has been created: ${channel}`);
+  }
+
+  // Only use the ticket category if it really is a category, otherwise create at the top
+  const category = settings.categoryId ? await i.guild.channels.fetch(settings.categoryId).catch(() => null) : null;
+  if (settings.categoryId && category?.type !== ChannelType.GuildCategory) {
+    console.warn('⚠️ The ticket category is not a category, creating ticket without category');
+  }
+
+  let channel;
+  try {
+    channel = await i.guild.channels.create({
+      name: `${type}-${i.user.username}`.toLowerCase().slice(0, 90),
+      type: ChannelType.GuildText,
+      parent: category?.type === ChannelType.GuildCategory ? category.id : null,
+      topic: `ticket:${i.user.id}:${type}:${i.locale}`,
+      permissionOverwrites: overwrites,
+    });
+  } catch (err) {
+    console.error('Ticket creation failed:', err);
+    return i.editReply({
+      embeds: [
+        errorEmbed(
+          `Could not create your ticket: \`${err.message}\`\n` +
+            'Staff: make sure the bot has **Administrator** (or Manage Channels + Manage Roles) ' +
+            'and that the staff role / ticket category in the web panel are correct.',
+        ),
+      ],
+    });
+  }
+
+  // automatic answers on: the staff is pinged only if needed (button or unknown answer)
+  const auto = require('../ai').handles(i.guild.id, type);
+  const embed = new EmbedBuilder()
+    .setColor(config.color)
+    .setTitle(`${t.emoji} ${t.label}`)
+    .setDescription(
+      (auto ? `${i.user} 👋\n\n${translate(i.locale, 'welcome')}` : settings.welcome.replaceAll('{user}', `${i.user}`)).slice(0, 4096),
+    )
+    .setTimestamp();
+  await channel.send({
+    content: `${i.user}${staffRole && !auto ? ` ${staffRole}` : ''}`,
+    embeds: [embed],
+    components: [ticketButtons()],
+  });
+  if (answers.length) {
+    await channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(FORM_COLOR)
+          .setTitle('📋 Form')
+          .setDescription(answers.map((a) => `**${a.question}**\n${a.answer}`).join('\n\n').slice(0, 4096)),
+      ],
+    });
+  }
+  const key = `${i.guild.id}:${i.user.id}`;
+  opens.set(key, [...(opens.get(key) ?? []), Date.now()]);
+  await i.editReply(`✅ Your ticket has been created: ${channel}`);
+}
+
+const components = {
+  // Category chosen in the menu: show its form, or open the ticket right away when it has no question
+  async ticket_type(i) {
+    // put the menu back to its placeholder, otherwise Discord does not let the member pick the same category again
+    const resetMenu = () => i.message.edit({ components: i.message.components }).catch(() => {});
+    const type = ticketSettings.getType(i.guild.id, i.values[0]) ?? ticketSettings.get(i.guild.id).types.at(-1);
+    const refused = refusal(i);
+    if (refused) await i.reply({ embeds: [errorEmbed(refused)], ephemeral: true });
+    else if (type.questions.length) await i.showModal(ticketForm(type));
+    else await openTicket(i, type);
+    await resetMenu();
+  },
+
+  // Form sent: check again (another ticket may have been opened meanwhile), then open the ticket with the answers
+  async ticket_form(i) {
+    const type = ticketSettings.getType(i.guild.id, i.customId.split(':')[1]) ?? ticketSettings.get(i.guild.id).types.at(-1);
+    const refused = refusal(i);
+    if (refused) return i.reply({ embeds: [errorEmbed(refused)], ephemeral: true });
+    const answers = [...i.fields.fields.values()].map((f) => ({
+      question: f.customId.slice(f.customId.indexOf(':') + 1),
+      answer: f.value?.trim() || '—',
+    }));
+    await openTicket(i, type, answers);
   },
 
   async ticket_claim(i) {
@@ -366,16 +380,17 @@ function panelInfo(guild) {
     .map((c) => {
       const info = ticketInfo(c);
       const owner = guild.members.cache.get(info.ownerId);
+      const ty = ticketSettings.getType(guild.id, info.type);
       return {
         id: c.id,
         name: c.name,
-        type: TYPES[info.type] ? `${TYPES[info.type].emoji} ${TYPES[info.type].label}` : info.type,
+        type: ty ? `${ty.emoji} ${ty.label}` : info.type,
         owner: owner ? owner.user.username : info.ownerId,
         createdAt: c.createdTimestamp,
         url: `https://discord.com/channels/${guild.id}/${c.id}`,
       };
     });
-  return { settings, categories: list([ChannelType.GuildCategory]), open };
+  return { settings: ticketSettings.get(guild.id), categories: list([ChannelType.GuildCategory]), open };
 }
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -392,12 +407,17 @@ function update(guild, body) {
       let id = str(ty.id, 20).replace(/[^a-z0-9]/g, '') || label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 20) || 'cat';
       while (used.has(id)) id += 'x';
       used.add(id);
-      return { id, label, emoji: str(ty.emoji, 64), description: str(ty.description, 100) };
+      const questions = (Array.isArray(ty.questions) ? ty.questions : [])
+        .map((q) => ({ label: str(q?.label, 45), placeholder: str(q?.placeholder, 100), long: Boolean(q?.long), required: Boolean(q?.required) }))
+        .filter((q) => q.label)
+        .slice(0, MAX_QUESTIONS);
+      return { id, label, emoji: str(ty.emoji, 64), description: str(ty.description, 100), questions };
     })
     .filter((ty) => ty.label)
     .slice(0, 25);
   if (!types.length) throw new Error('Il faut au moins une catégorie de ticket');
-  settings = {
+  const { defaults } = ticketSettings;
+  ticketSettings.set(guild.id, {
     staffRoleId: role ? role.id : '',
     categoryId: cat?.type === ChannelType.GuildCategory ? cat.id : '',
     logChannelId: log?.isTextBased() ? log.id : '',
@@ -413,8 +433,7 @@ function update(guild, body) {
     },
     welcome: str(s.welcome, 3500) || defaults.welcome,
     types,
-  };
-  save();
+  });
   return panelInfo(guild);
 }
 
@@ -431,4 +450,4 @@ async function closeFromPanel(guild, channelId) {
   await closeTicket(channel, 'the web panel');
 }
 
-module.exports = { commands, components, ticketInfo, TYPES, closeTicket, panelInfo, update, postPanel, closeFromPanel };
+module.exports = { commands, components, ticketInfo, closeTicket, FORM_COLOR, panelInfo, update, postPanel, closeFromPanel };

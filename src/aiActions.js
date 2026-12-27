@@ -2,7 +2,7 @@
 // Each action is checked against the permissions of the person who ASKED (never more than they could do
 // themselves), the role order, and what the bot itself can do. Every action goes to the mod log.
 const { PermissionFlagsBits: P } = require('discord.js');
-const config = require('./config');
+const serverSettings = require('./serverSettings');
 const { modLog, addWarn } = require('./utils');
 
 const user = { type: 'string', description: 'Discord user id (the number), taken from the mentions in the message' };
@@ -67,10 +67,14 @@ const tools = Object.entries(ACTIONS).map(([name, a]) => ({ name, description: a
 
 const isOwner = (m) => m.id === m.guild.ownerId;
 const top = (m) => m.roles.highest.position;
-const allowed = (requester, a) =>
-  requester.permissions.has(P.Administrator) ||
-  requester.permissions.has(a.perm) ||
-  Boolean(a.mod && config.modRoleId && requester.roles.cache.has(config.modRoleId));
+const allowed = (requester, a) => {
+  const { modRoleId } = serverSettings.get(requester.guild.id);
+  return (
+    requester.permissions.has(P.Administrator) ||
+    requester.permissions.has(a.perm) ||
+    Boolean(a.mod && modRoleId && requester.roles.cache.has(modRoleId))
+  );
+};
 
 // Can the requester act on this member? (same rule as Discord: only on people below you)
 function checkTarget(requester, target) {
@@ -145,7 +149,7 @@ async function run(name, input, { requester, channel, request }) {
       }
       case 'warn_member': {
         const m = await getMember();
-        const count = addWarn(m.id, { reason: String(input.reason).slice(0, 500), moderator: requester.id, date: Date.now() });
+        const count = addWarn(guild.id, m.id, { reason: String(input.reason).slice(0, 500), moderator: requester.id, date: Date.now() });
         await m.send(`You have been warned in **${guild.name}**. Reason: ${input.reason}`).catch(() => {});
         await log(`Warn #${count}`, m.user, 0xffd43b);
         return { ok: `${m.user.tag} has been warned (total: ${count}).` };

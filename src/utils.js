@@ -1,7 +1,7 @@
-const fs = require('node:fs');
-const path = require('node:path');
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
-const config = require('./config');
+const serverSettings = require('./serverSettings');
+const ticketSettings = require('./ticketSettings');
+const { perGuild } = require('./store');
 
 async function getTextChannel(guild, id) {
   if (!id) return null;
@@ -12,12 +12,13 @@ async function getTextChannel(guild, id) {
 function isStaff(member) {
   if (!member) return false;
   if (member.permissions.has(PermissionFlagsBits.ManageGuild)) return true;
-  return Boolean(config.staffRoleId && member.roles.cache.has(config.staffRoleId));
+  const { staffRoleId } = ticketSettings.get(member.guild.id);
+  return Boolean(staffRoleId && member.roles.cache.has(staffRoleId));
 }
 
 // --- Mod log ---------------------------------------------------------------
 async function modLog(guild, { action, target, moderator, reason, color = 0xff5c5c }) {
-  const channel = await getTextChannel(guild, config.modLogChannelId);
+  const channel = await getTextChannel(guild, serverSettings.get(guild.id).modLogChannelId);
   if (!channel) return;
   const embed = new EmbedBuilder()
     .setColor(color)
@@ -31,27 +32,17 @@ async function modLog(guild, { action, target, moderator, reason, color = 0xff5c
   await channel.send({ embeds: [embed] }).catch(console.error);
 }
 
-// --- Tiny JSON store (warnings) ---------------------------------------------
-const warnsFile = path.join(config.dataDir, 'warns.json');
+// --- Warnings of each server (DATA_DIR/warns*.json): { userId: [{ reason, moderator, date }] } ---
+const warns = perGuild('warns', (saved) => saved);
 
-function readWarns() {
-  try {
-    return JSON.parse(fs.readFileSync(warnsFile, 'utf8'));
-  } catch {
-    return {};
-  }
+function addWarn(guildId, userId, warn) {
+  const list = [...getWarns(guildId, userId), warn];
+  warns.set(guildId, { ...warns.get(guildId), [userId]: list });
+  return list.length;
 }
 
-function addWarn(userId, warn) {
-  const data = readWarns();
-  (data[userId] ??= []).push(warn);
-  fs.mkdirSync(config.dataDir, { recursive: true });
-  fs.writeFileSync(warnsFile, JSON.stringify(data, null, 2));
-  return data[userId].length;
-}
-
-function getWarns(userId) {
-  return readWarns()[userId] ?? [];
+function getWarns(guildId, userId) {
+  return warns.get(guildId)[userId] ?? [];
 }
 
 const errorEmbed = (text) => new EmbedBuilder().setColor(0xff5c5c).setDescription(`❌ ${text}`);

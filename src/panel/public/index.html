@@ -57,6 +57,16 @@
   .guild-name { font-weight: 700; font-size: 16px; }
   .guild-sub { color: var(--muted); font-size: 12px; }
   .spacer { flex: 1; }
+  .guild-pick { width: auto; max-width: 260px; padding: 6px 10px; font-weight: 700; font-size: 15px; text-overflow: ellipsis; }
+  @media (max-width: 600px) { .guild-pick { max-width: 150px; } #inviteBtn { display: none; } }
+
+  /* Ticket categories and their form */
+  .tk-row { display: grid; grid-template-columns: 56px 1fr 1.6fr 34px; gap: 6px; }
+  .tk-q { display: grid; grid-template-columns: 1.3fr 1fr 34px; gap: 6px 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .tk-q .opts { grid-column: 1 / -1; display: flex; gap: 18px; flex-wrap: wrap; }
+  .tk-q .switch { margin: 0; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .list-item .tk-row input, .list-item .tk-q input { margin-top: 0; }
+  .tk-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .status { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); padding: 6px 12px 6px 6px; border-radius: 999px; }
   .status img { width: 28px; height: 28px; border-radius: 50%; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
@@ -201,7 +211,8 @@
   <div class="topbar">
     <div class="topbar-inner">
       <img class="guild-icon" id="guildIcon" alt="" />
-      <div><div class="guild-name" id="guildName">Serveur</div><div class="guild-sub" id="guildSub"></div></div>
+      <div><select class="guild-pick" id="guildPick" title="Serveur à gérer" aria-label="Serveur à gérer"></select><div class="guild-sub" id="guildSub"></div></div>
+      <a class="btn ghost small" id="inviteBtn" target="_blank" rel="noopener" style="text-decoration:none" title="Inviter le bot sur un autre serveur Discord">➕ Serveur</a>
       <div class="spacer"></div>
       <button class="away-btn" id="awayBtn" title="Absent : les messages qui te mentionnent sont supprimés">…</button>
       <div class="status"><img id="botAvatar" alt="" /><span class="dot"></span><span id="botStatus">En ligne</span></div>
@@ -385,7 +396,7 @@
       <section class="card" data-save="tickets">
         <div class="card-head"><h2>🗂️ Catégories de tickets</h2><div class="spacer"></div><span class="save-state" data-for="tickets"></span></div>
         <div class="card-body">
-          <p class="hint">Emoji, nom et description de chaque catégorie (25 max).</p>
+          <p class="hint">Emoji, nom et description de chaque catégorie (25 max). Avec <b>📋 questions</b>, le membre doit remplir un questionnaire (pseudo Discord, pseudo Roblox…) avant que son ticket s'ouvre. Ses réponses sont affichées dans le ticket. 5 questions max par catégorie (limite de Discord).</p>
           <div id="tkTypes"></div>
           <button class="btn ghost small" id="tkAddType" style="margin-top:8px">➕ Ajouter une catégorie</button>
         </div>
@@ -418,7 +429,7 @@
             <select id="tkPostCh"></select>
             <button class="btn small" id="tkPost">📨 Poster le menu</button>
           </div>
-          <p class="hint">Après avoir changé les catégories ou les textes, reposte le menu (et supprime l'ancien sur Discord).</p>
+          <p class="hint">Après avoir changé les catégories ou les textes (pas les questions, elles s'appliquent tout de suite), reposte le menu (et supprime l'ancien sur Discord).</p>
           <label for="tkTitle">Titre</label>
           <input id="tkTitle" maxlength="256" />
           <label for="tkDesc">Texte (la liste des catégories est ajoutée en dessous)</label>
@@ -450,7 +461,7 @@
         <div class="card-head"><h2>🎮 Jeu et statut du bot</h2><div class="spacer"></div><span class="kbd" id="rbxLive">…</span><span class="save-state" data-for="roblox"></span></div>
         <div class="card-body">
           <p class="hint" id="rbxInfo">Chargement…</p>
-          <label class="switch"><input type="checkbox" id="rbxStatusOn" /><span class="track"></span>Afficher le nombre de joueurs dans le statut du bot</label>
+          <label class="switch"><input type="checkbox" id="rbxStatusOn" /><span class="track"></span>Afficher le nombre de joueurs dans le statut du bot (le même sur tous les serveurs)</label>
           <input id="rbxStatusText" maxlength="128" placeholder="{players} playing Data Center" style="margin-top:8px" />
           <p class="hint">Dans les textes : <b>{players}</b> = joueurs connectés, <b>{visits}</b> = visites.</p>
           <p class="hint" id="rbxError" style="color:#ff5c6c"></p>
@@ -549,6 +560,7 @@ const COLORS = ['#7c5cff', '#5865f2', '#3ddc84', '#ffc44d', '#ff8a3d', '#ff5c6c'
 let password = '';
 try { password = localStorage.getItem('pw') || sessionStorage.getItem('pw') || ''; } catch {}
 let info = null;
+let guildId = store.get('guild') || ''; // the server this page manages, sent with every request
 
 const blank = () => ({
   content: '', useEmbed: false, buttons: [],
@@ -604,7 +616,7 @@ function md(text) {
 async function api(path, body) {
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', 'x-panel-password': password, 'x-ai-token': localStorage.getItem('aiToken') || '' },
+    headers: { 'Content-Type': 'application/json', 'x-panel-password': password, 'x-guild-id': guildId, 'x-ai-token': localStorage.getItem('aiToken') || '' },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -618,7 +630,11 @@ async function load() {
     try { ($('#remember').checked ? localStorage : sessionStorage).setItem('pw', password); } catch {}
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
 
-    $('#guildName').textContent = info.guild.name;
+    guildId = info.guild.id; store.set('guild', guildId);
+    $('#guildPick').innerHTML = info.guilds.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+    $('#guildPick').value = guildId;
+    $('#inviteBtn').href = info.invite;
+    if (!info.roles.some((r) => r.id === state.captcha.roleId)) state.captcha.roleId = ''; // draft written for another server
     $('#guildSub').textContent = `${info.guild.members.toLocaleString('fr-FR')} membres · ${info.channels.length} salons`;
     if (info.guild.icon) $('#guildIcon').src = info.guild.icon; else $('#guildIcon').classList.add('hidden');
     $('#botAvatar').src = $('#pAvatar').src = info.bot.avatar;
@@ -828,16 +844,48 @@ let tk = null;
 const opt = (list, value, empty) => `<option value="">${empty}</option>` + list.map((x) => `<option value="${x.id}" ${x.id === value ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
 function tkTypeRow(ty = {}) {
   const row = document.createElement('div');
-  row.className = 'tk-type';
-  row.style.cssText = 'display:grid;grid-template-columns:56px 1fr 1.6fr 34px;gap:6px;margin-top:6px';
+  row.className = 'tk-type list-item';
   row.dataset.id = ty.id || '';
-  row.innerHTML = `<input class="tk-emoji" maxlength="64" placeholder="🐛" value="${esc(ty.emoji || '')}" />
+  row.innerHTML = `<div class="tk-row"><input class="tk-emoji" maxlength="64" placeholder="🐛" value="${esc(ty.emoji || '')}" />
     <input class="tk-label" maxlength="80" placeholder="Nom" value="${esc(ty.label || '')}" />
     <input class="tk-desc" maxlength="100" placeholder="Description" value="${esc(ty.description || '')}" />
-    <button class="btn ghost small tk-del" title="Supprimer">✕</button>`;
+    <button class="btn ghost small tk-del" title="Supprimer">✕</button></div>
+    <div class="tk-questions"></div>
+    <div class="tk-actions"><button class="btn ghost small tk-addq">📋 Ajouter une question</button>
+      <button class="btn ghost small tk-copyq" title="Remplace les questions des autres catégories">Copier ces questions partout</button></div>`;
   row.querySelector('.tk-del').addEventListener('click', () => { row.remove(); schedule('tickets', 100); });
+  row.querySelector('.tk-addq').addEventListener('click', () => { tkQuestion(row, { required: true }); row.querySelector('.tk-q:last-child .q-label').focus(); });
+  row.querySelector('.tk-copyq').addEventListener('click', () => {
+    if (!confirm('Remplacer les questions de toutes les autres catégories par celles-ci ?')) return;
+    const list = tkQuestions(row);
+    for (const other of $$('.tk-type')) if (other !== row) { other.querySelector('.tk-questions').innerHTML = ''; list.forEach((q) => tkQuestion(other, q)); tkCount(other); }
+    schedule('tickets', 100);
+  });
+  (ty.questions || []).forEach((q) => tkQuestion(row, q));
+  tkCount(row);
   $('#tkTypes').appendChild(row);
 }
+function tkQuestion(row, q) {
+  const el = document.createElement('div');
+  el.className = 'tk-q';
+  el.innerHTML = `<input class="q-label" maxlength="45" placeholder="Question (ex. Discord username)" value="${esc(q.label || '')}" />
+    <input class="q-ph" maxlength="100" placeholder="Exemple affiché (facultatif)" value="${esc(q.placeholder || '')}" />
+    <button class="btn ghost small" title="Supprimer la question">✕</button>
+    <div class="opts"><label class="switch"><input type="checkbox" class="q-req" ${q.required ? 'checked' : ''} /><span class="track"></span>Obligatoire</label>
+      <label class="switch"><input type="checkbox" class="q-long" ${q.long ? 'checked' : ''} /><span class="track"></span>Réponse longue</label></div>`;
+  el.querySelector('button').addEventListener('click', () => { el.remove(); tkCount(row); schedule('tickets', 100); });
+  row.querySelector('.tk-questions').appendChild(el);
+  tkCount(row);
+}
+function tkCount(row) {
+  const n = row.querySelectorAll('.tk-q').length;
+  row.querySelector('.tk-addq').classList.toggle('hidden', n >= 5);
+  row.querySelector('.tk-copyq').classList.toggle('hidden', !n);
+}
+const tkQuestions = (row) => [...row.querySelectorAll('.tk-q')].map((el) => ({
+  label: el.querySelector('.q-label').value, placeholder: el.querySelector('.q-ph').value,
+  required: el.querySelector('.q-req').checked, long: el.querySelector('.q-long').checked,
+}));
 function showTickets(r) {
   tk = r;
   const s = r.settings;
@@ -881,7 +929,7 @@ $('#tkPost').addEventListener('click', async () => {
 });
 function collectTickets() {
   const types = [...document.querySelectorAll('.tk-type')].map((row) => ({
-    id: row.dataset.id, emoji: row.querySelector('.tk-emoji').value, label: row.querySelector('.tk-label').value, description: row.querySelector('.tk-desc').value,
+    id: row.dataset.id, emoji: row.querySelector('.tk-emoji').value, label: row.querySelector('.tk-label').value, description: row.querySelector('.tk-desc').value, questions: tkQuestions(row),
   }));
   const body = {
     staffRoleId: $('#tkStaff').value, categoryId: $('#tkCat').value, logChannelId: $('#tkLog').value, maxOpen: +$('#tkMax').value, cooldown: +$('#tkCool').value, maxPerDay: +$('#tkDay').value,
@@ -1026,16 +1074,19 @@ function schedule(group, delay = 900) {
   timers[group] = setTimeout(() => saveGroup(group), delay);
 }
 function saveGroup(group) {
+  clearTimeout(timers[group]); delete timers[group];
   const { url, collect, done } = SAVERS[group];
-  chains[group] = (chains[group] || Promise.resolve()).then(async () => {
+  return chains[group] = (chains[group] || Promise.resolve()).then(async () => {
     setSaveState(group, '', '⏳ enregistrement…');
     try {
       done(await api(url, collect()));
       setSaveState(group, 'ok', '✓ enregistré');
+      return true;
     } catch (e) {
       setSaveState(group, 'err', '⚠️ ' + e.message, e.message);
       toast(esc(e.message), 'err');
-    } finally { pending.delete(group); }
+      return false;
+    } finally { if (!timers[group]) pending.delete(group); }
   });
 }
 for (const type of ['input', 'change']) {
@@ -1048,6 +1099,18 @@ for (const type of ['input', 'change']) {
     schedule(card.dataset.save, typing ? 900 : 150);
   });
 }
+/* ---------- Server picker: save what is waiting on the current server, then reload the page on the other one ---------- */
+$('#guildPick').addEventListener('change', async (ev) => {
+  const next = ev.target.value;
+  ev.target.disabled = true;
+  const saved = await Promise.all([...pending].map((group) => (timers[group] ? saveGroup(group) : chains[group])));
+  if (saved.includes(false) && !confirm('Un changement n\'a pas pu être enregistré sur ce serveur. Changer de serveur quand même ?')) {
+    ev.target.value = guildId; ev.target.disabled = false;
+    return;
+  }
+  store.set('guild', next);
+  location.reload();
+});
 window.addEventListener('beforeunload', (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } });
 
 function insertText(text) {

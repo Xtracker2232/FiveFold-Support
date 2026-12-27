@@ -7,12 +7,13 @@
 // Its replies are recognised by their embed colour (REPLY_COLOR, one step from the brand colour: invisible),
 // a ticket where the staff was called by the "Staff notified" button (customId ticket_staff_done).
 // Only the latest reply keeps the "Call a staff member" button (customId ticket_staff).
-const fs = require('node:fs');
-const path = require('node:path');
 const Anthropic = require('@anthropic-ai/sdk');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const config = require('./config');
-const { ticketInfo, TYPES, closeTicket } = require('./commands/tickets');
+const { ticketInfo, closeTicket, FORM_COLOR } = require('./commands/tickets');
+const ticketSettings = require('./ticketSettings');
+const serverSettings = require('./serverSettings');
+const { perGuild, isMain } = require('./store');
 const t = require('./i18n');
 const { isStaff } = require('./utils');
 const actions = require('./aiActions');
@@ -31,7 +32,7 @@ const askedClose = new Set(); // tickets where the close question was already as
 const REPLY_COLOR = config.color - 1;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
-const file = path.join(config.dataDir, 'ai.json');
+// settings of each server, saved in DATA_DIR/ai*.json
 const defaults = {
   enabled: false,
   model: 'claude-opus-5-5',
@@ -40,42 +41,40 @@ const defaults = {
   dailyReplies: 30, // automatic answers a member can get in 24 h, all tickets together (0 = no limit)
   knowledge: '',
 };
-let settings = load();
-function load() {
-  try {
-    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { ...defaults, ...s, types: { ...defaults.types, ...s.types } };
-  } catch {
-    return structuredClone(defaults);
-  }
-}
-function save() {
-  fs.mkdirSync(config.dataDir, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
-}
+const { get, set } = perGuild('ai', (saved) => ({ ...defaults, ...saved, types: { ...defaults.types, ...saved.types } }));
 
-let lastError = '';
-const stats = { replies: 0, handoffs: 0 };
+// since the last start, for the panel: guildId -> { replies, handoffs, lastError }
+const activity = new Map();
+function activityOf(guildId) {
+  if (!activity.has(guildId)) activity.set(guildId, { replies: 0, handoffs: 0, lastError: '' });
+  return activity.get(guildId);
+}
 // answers given to each member in the last 24 h (anti-spam: people opening tickets just to chat)
-const given = new Map(); // userId -> [timestamps]
+const given = new Map(); // "guildId:userId" -> [timestamps]
 const DAY = 24 * 60 * 60 * 1000;
-function usedToday(userId) {
-  const list = (given.get(userId) ?? []).filter((ts) => Date.now() - ts < DAY);
-  given.set(userId, list);
+function usedToday(guildId, userId) {
+  const key = `${guildId}:${userId}`;
+  const list = (given.get(key) ?? []).filter((ts) => Date.now() - ts < DAY);
+  given.set(key, list);
   return list;
 }
 
 // true when automatic answers are on for this ticket category
-const handles = (type) => Boolean(anthropic && settings.enabled && settings.knowledge.trim() && settings.types[type]);
+const handles = (guildId, type) => {
+  const s = get(guildId);
+  return Boolean(anthropic && s.enabled && s.knowledge.trim() && s.types[type]);
+};
+// only the main server is known to be Fivefold Studio's
+const about = (guild) => `"${guild.name}"${isMain(guild.id) ? ' (Fivefold Studio, a Roblox game studio)' : ''}`;
 
-function systemPrompt(guildName, typeLabel, knowledge = settings.knowledge) {
-  return `You answer members in a private support ticket on the Discord server "${guildName}" (Fivefold Studio, a Roblox game studio), as part of its support team.
+function systemPrompt(guild, typeLabel, knowledge = get(guild.id).knowledge) {
+  return `You answer members in a private support ticket on the Discord server ${about(guild)}, as part of its support team.
 Ticket category: ${typeLabel || 'unknown'}.
 
 LANGUAGE: always write in the language of the member's latest message (Russian -> Russian, Spanish -> Spanish, French -> French, etc.), even though the knowledge base is written in another language. Translate the information yourself.
 
 Answer ONLY using the knowledge base below. Do not invent features, dates, prices, rules or promises that are not in it.
-Tickets are only for help with the studio's games and the Discord server. If the member is just chatting, testing you, or asks something unrelated (homework, general questions, jokes, roleplay...), talk with them kindly and briefly, and remind them that tickets are for support.
+Tickets are only for help with what the knowledge base covers and the Discord server. If the member is just chatting, testing you, or asks something unrelated (homework, general questions, jokes, roleplay...), talk with them kindly and briefly, and remind them that tickets are for support.
 Be friendly, short and clear (a few sentences, Discord formatting is fine). If the member sent images, look at them and use what they show.
 If you need more details to help (Roblox username, game, screenshot, steps to reproduce), ask for them.
 Below each of your messages the member has a button to call a staff member; you do not need to mention it.
@@ -117,6 +116,11 @@ async function conversation(channel, ownerId) {
   for (const m of msgs) {
     if (m.author.id === me) {
       if (m.content.includes('will handle this ticket')) return null; // claimed
+      if (m.embeds[0]?.color === FORM_COLOR) {
+        // what the member filled in before the ticket opened
+        out.push({ role: 'user', content: `[Form filled in when opening the ticket]\n${m.embeds[0].description}`, attachments: [] });
+        continue;
+      }
       const c = ids(m);
       if (c.includes('ticket_staff_done')) return null; // staff already called
       if (m.embeds[0]?.color === REPLY_COLOR) {
@@ -157,7 +161,7 @@ async function conversation(channel, ownerId) {
   return { messages: out, replies };
 }
 
-async function ask(system, messages, model = settings.model) {
+async function ask(system, messages, model) {
   const opus = model === 'claude-opus-5-5';
   const res = await anthropic.beta.messages.create({
     model,
@@ -201,25 +205,28 @@ async function removeOldButtons(channel) {
 // Pings the staff (unless ping = false), and stops the automatic answers in this ticket
 async function sendHandoff(channel, locale, text, ping = true) {
   await removeOldButtons(channel);
-  const staff = ping && config.staffRoleId ? `<@&${config.staffRoleId}>` : undefined;
+  const { staffRoleId } = ticketSettings.get(channel.guild.id);
+  const staff = ping && staffRoleId ? `<@&${staffRoleId}>` : undefined;
   await channel.send({
     content: staff,
     embeds: [new EmbedBuilder().setColor(0xffa94d).setDescription((text || t(locale, 'handoff')).slice(0, 4000))],
     components: [notifiedButton(locale)],
-    allowedMentions: { roles: staff ? [config.staffRoleId] : [] },
+    allowedMentions: { roles: staff ? [staffRoleId] : [] },
   });
-  stats.handoffs++;
+  activityOf(channel.guild.id).handoffs++;
 }
 
 async function reply(channel, info) {
+  const { guild } = channel;
+  const settings = get(guild.id);
   const conv = await conversation(channel, info.ownerId);
   if (!conv) return;
   if (conv.replies >= settings.maxReplies) return sendHandoff(channel, info.locale);
   // daily limit reached: the AI stops in this ticket, the staff reads it later (no ping, so spam does not ping the staff)
-  const today = usedToday(info.ownerId);
+  const today = usedToday(guild.id, info.ownerId);
   if (settings.dailyReplies > 0 && today.length >= settings.dailyReplies) return sendHandoff(channel, info.locale, t(info.locale, 'dailyAi'), false);
   await channel.sendTyping().catch(() => {});
-  const text = await ask(systemPrompt(channel.guild.name, TYPES[info.type]?.label), conv.messages);
+  const text = await ask(systemPrompt(guild, ticketSettings.getType(guild.id, info.type)?.label), conv.messages, settings.model);
   if (text.startsWith(HANDOFF)) return sendHandoff(channel, info.locale, text.slice(HANDOFF.length).trim());
   // close question: never on the first answer, and only once per ticket
   const closing = text.includes(CLOSE) && conv.replies > 0 && !askedClose.has(channel.id);
@@ -235,20 +242,24 @@ async function reply(channel, info) {
     allowedMentions: { parse: [] },
   });
   today.push(Date.now());
-  stats.replies++;
-  lastError = '';
+  const act = activityOf(guild.id);
+  act.replies++;
+  act.lastError = '';
 }
 
 // ---------- staff mention: a staff member or mod writes @bot anywhere, the bot answers right there ----------
-const isTeam = (member) =>
-  Boolean(member && (member.id === config.aiAdminId || isStaff(member) || (config.modRoleId && member.roles.cache.has(config.modRoleId))));
+const isTeam = (member) => {
+  if (!member) return false;
+  const { modRoleId } = serverSettings.get(member.guild.id);
+  return member.id === config.aiAdminId || isStaff(member) || Boolean(modRoleId && member.roles.cache.has(modRoleId));
+};
 const mentionsMe = (message) => {
   const me = message.client.user.id;
   const myRole = message.guild.members.me?.roles.botRole?.id;
   return message.mentions.users.has(me) || message.mentions.roles.some((r) => r.tags?.botId === me || r.id === myRole);
 };
-function staffPrompt(guildName) {
-  return `You are the support assistant of the Discord server "${guildName}" (Fivefold Studio, a Roblox game studio).
+function staffPrompt(guild) {
+  return `You are the support assistant of the Discord server ${about(guild)}.
 A member of the staff mentioned you in a channel. Answer them, or do what they ask (for example answer a member's question from the conversation, or a moderation action), right in that channel.
 
 LANGUAGE: write in the language of the staff member's message, unless they ask you to answer someone in another language.
@@ -262,7 +273,7 @@ MODERATION: you have tools (mute/timeout, unmute, kick, ban, unban, warn, delete
 You cannot close tickets or do anything that is not one of your tools.
 
 <knowledge_base>
-${settings.knowledge}
+${get(guild.id).knowledge}
 </knowledge_base>`;
 }
 // "<@123>" -> "@name (id 123)", so the AI knows who is meant and can use the id in an action
@@ -307,9 +318,9 @@ async function staffAnswer(message) {
   let text = '';
   for (let turn = 0; turn < 6; turn++) {
     const res = await anthropic.beta.messages.create({
-      model: settings.model,
+      model: get(message.guild.id).model,
       max_tokens: 4000,
-      system: [{ type: 'text', text: staffPrompt(message.guild.name), cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: staffPrompt(message.guild), cache_control: { type: 'ephemeral' } }],
       output_config: { effort: 'low' },
       tools: actions.tools,
       messages,
@@ -328,14 +339,14 @@ async function staffAnswer(message) {
   }
   text = text.replace(HANDOFF, '').replaceAll(CLOSE, '').trim();
   await message.reply({ content: (text || '…').slice(0, 2000), allowedMentions: { parse: [], repliedUser: false } });
-  stats.replies++;
+  activityOf(message.guild.id).replies++;
 }
 
 // Wait a few seconds after the member's last message, so several messages in a row get one answer
 const pending = new Map(); // channelId -> timeout
 const busy = new Set();
 function onMessage(message) {
-  if (message.author.bot || !message.guild || message.guild.id !== config.guildId) return;
+  if (message.author.bot || !message.guild) return;
   if (mentionsMe(message)) {
     if (!isTeam(message.member)) {
       console.log(`🤖 Mention by ${message.author.tag} ignored: not staff / mod`);
@@ -344,19 +355,19 @@ function onMessage(message) {
       // staff always gets an answer, even if something is missing, so they know why
       const why = !anthropic
         ? 'La clé ANTHROPIC_API_KEY manque sur Railway.'
-        : !settings.knowledge.trim()
+        : !get(message.guild.id).knowledge.trim()
           ? 'Ma base de connaissances est vide : colle-la dans le panel web (carte « IA des tickets ») et enregistre. Astuce : sans Volume Railway sur /data, elle est effacée à chaque redéploiement.'
           : null;
       if (why) return message.reply({ content: `⚠️ ${why}`, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
       return staffAnswer(message).catch((e) => {
-        lastError = e.message;
+        activityOf(message.guild.id).lastError = e.message;
         console.error('🤖 Staff mention:', e.message);
         message.reply({ content: `⚠️ Je n'ai pas pu répondre : \`${e.message.slice(0, 300)}\``, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
       });
     }
   }
   const info = ticketInfo(message.channel);
-  if (!info || message.author.id !== info.ownerId || !handles(info.type)) return;
+  if (!info || message.author.id !== info.ownerId || !handles(message.guild.id, info.type)) return;
   clearTimeout(pending.get(message.channel.id));
   pending.set(
     message.channel.id,
@@ -367,7 +378,7 @@ function onMessage(message) {
       try {
         await reply(message.channel, info);
       } catch (e) {
-        lastError = e.message;
+        activityOf(message.guild.id).lastError = e.message;
         console.error('🤖 Ticket auto-answer:', e.message);
         await sendHandoff(message.channel, info.locale).catch(() => {}); // never leave the member without an answer
       } finally {
@@ -408,42 +419,42 @@ const components = {
 };
 
 // ---------- panel ----------
-function panelInfo() {
+function panelInfo(guild) {
+  const { lastError, ...stats } = activityOf(guild.id);
   return {
-    settings,
+    settings: get(guild.id),
     hasKey: Boolean(KEY),
     models: Object.entries(MODELS).map(([id, name]) => ({ id, name })),
-    types: Object.entries(TYPES).map(([id, ty]) => ({ id, name: `${ty.emoji} ${ty.label}` })),
+    types: ticketSettings.get(guild.id).types.map((ty) => ({ id: ty.id, name: `${ty.emoji} ${ty.label}` })),
     stats,
     lastError,
   };
 }
 
-function update(body) {
+function update(guild, body) {
   const s = body ?? {};
   const next = {
     enabled: Boolean(s.enabled),
     model: MODELS[s.model] ? s.model : defaults.model,
-    types: Object.fromEntries(Object.keys(TYPES).map((ty) => [ty, Boolean(s.types?.[ty])])),
+    types: Object.fromEntries(ticketSettings.get(guild.id).types.map(({ id }) => [id, Boolean(s.types?.[id])])),
     maxReplies: Math.min(50, Math.max(1, Number(s.maxReplies) || defaults.maxReplies)),
     dailyReplies: Math.min(500, Math.max(0, Math.round(Number(s.dailyReplies) || 0))),
-    knowledge: typeof s.knowledge === 'string' ? s.knowledge.slice(0, 100_000) : settings.knowledge,
+    knowledge: typeof s.knowledge === 'string' ? s.knowledge.slice(0, 100_000) : get(guild.id).knowledge,
   };
   if (next.enabled && !KEY) throw new Error('Ajoute la variable ANTHROPIC_API_KEY sur Railway');
   if (next.enabled && !next.knowledge.trim()) throw new Error('Remplis la base de connaissances avant d\'activer l\'IA');
-  settings = next;
-  save();
-  return panelInfo();
+  set(guild.id, next);
+  return panelInfo(guild);
 }
 
 // Try a question from the panel, with the knowledge base as it is typed (not saved yet)
-async function test(question, knowledge, model) {
+async function test(guild, question, knowledge, model) {
   if (!anthropic) throw new Error('Ajoute la variable ANTHROPIC_API_KEY sur Railway');
   const q = typeof question === 'string' ? question.trim().slice(0, 2000) : '';
   if (!q) throw new Error('Écris une question');
-  const kb = typeof knowledge === 'string' ? knowledge.slice(0, 100_000) : settings.knowledge;
-  const system = systemPrompt('Fivefold Studio', 'Other', kb);
-  const text = await ask(system, [{ role: 'user', content: q }], MODELS[model] ? model : settings.model);
+  const kb = typeof knowledge === 'string' ? knowledge.slice(0, 100_000) : get(guild.id).knowledge;
+  const system = systemPrompt(guild, 'Other', kb);
+  const text = await ask(system, [{ role: 'user', content: q }], MODELS[model] ? model : get(guild.id).model);
   const closing = text.includes(CLOSE);
   const answer = text.replace(HANDOFF, '').replaceAll(CLOSE, '').trim();
   return { answer: closing ? `${answer}\n\n[+ « je peux fermer le ticket ? » avec boutons Oui / Non]` : answer, handoff: text.startsWith(HANDOFF) };

@@ -45,6 +45,16 @@ Le panel est rangé en onglets (Messages, Serveur, Tickets, Roblox, IA). **Tout 
 l'état (« ✓ enregistré » ou l'erreur) s'affiche en haut de chaque carte. Le brouillon du message et l'onglet ouvert sont gardés dans le navigateur,
 l'historique des messages envoyés dans `DATA_DIR/history.json`. « Rester connecté » garde le mot de passe sur l'appareil.
 
+### Plusieurs serveurs
+
+Le bot peut être sur autant de serveurs que tu veux. En haut à gauche du panel, choisis le **serveur à gérer** : messages, réglages, tickets,
+IA, classement Roblox, avertissements et mode Absent sont séparés pour chaque serveur. Le bouton **➕ Serveur** ouvre le lien pour inviter le bot ailleurs
+(les commandes slash s'y enregistrent toutes seules). Un nouveau serveur part de réglages vides : choisis au moins le rôle staff et les salons.
+- `GUILD_ID` reste le **serveur principal** : c'est là que se trouve la sauvegarde `#fivefold-backup` de **tous** les serveurs, et c'est le seul qui reprend les variables Railway.
+- Les fichiers du serveur principal gardent leur nom (`tickets.json`…), ceux des autres finissent par l'identifiant du serveur (`tickets-<id>.json`).
+- Le statut du bot est le même partout (limite de Discord).
+- Le mot de passe du panel donne accès à tous les serveurs. Pour que personne d'autre n'invite ton bot, décoche **Public Bot** dans le portail Discord (onglet Bot).
+
 ### Absent / Présent (bouton en haut du panel)
 
 En mode **Absent**, le bot active une règle AutoMod Discord (« Owner away (Fivefold bot) ») qui bloque tout message mentionnant le propriétaire
@@ -93,6 +103,8 @@ Seuls `DISCORD_TOKEN`, `GUILD_ID`, `PANEL_PASSWORD`, les clés API et `AI_ADMIN_
 ### Tickets (carte « Tickets »)
 
 Tout se gère dans le panel : rôle staff, catégorie Discord où créer les tickets, salon des logs (transcript), nombre de tickets ouverts par membre, catégories de tickets (emoji, nom, description, jusqu'à 25), textes du menu et message d'accueil.
+**Questionnaire** : chaque catégorie peut avoir jusqu'à 5 questions (pseudo Discord, pseudo Roblox…), courtes ou longues, obligatoires ou non. Le membre les remplit dans une fenêtre Discord
+avant que le ticket s'ouvre, et ses réponses sont postées dans le ticket (l'IA les lit aussi). Sans question, le ticket s'ouvre directement. Pas besoin de reposter le menu quand tu changes les questions.
 **Poster le menu** envoie le message « ouvrir un ticket » dans le salon choisi (reposte-le après chaque changement de catégories). La liste des **tickets ouverts** permet de les ouvrir ou de les fermer.
 Les réglages sont gardés dans `DATA_DIR/tickets.json`. Au premier démarrage, ils reprennent `STAFF_ROLE_ID`, `TICKET_CATEGORY_ID` et `MOD_LOG_CHANNEL_ID`.
 

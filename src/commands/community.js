@@ -8,6 +8,7 @@ const {
 } = require('discord.js');
 const { errorEmbed, successEmbed, isStaff, getTextChannel } = require('../utils');
 const config = require('../config');
+const serverSettings = require('../serverSettings');
 
 async function decide(i, approved) {
   if (!isStaff(i.member)) return i.reply({ embeds: [errorEmbed('Only staff can do this.')], ephemeral: true });
@@ -32,7 +33,7 @@ const commands = [
       .addStringOption((o) => o.setName('link').setDescription('Game link (adds a "Play now" button)'))
       .addBooleanOption((o) => o.setName('ping').setDescription('Ping @everyone')),
     async execute(i) {
-      const channel = (await getTextChannel(i.guild, config.announceChannelId)) ?? i.channel;
+      const channel = (await getTextChannel(i.guild, serverSettings.get(i.guild.id).announceChannelId)) ?? i.channel;
       const embed = new EmbedBuilder()
         .setColor(config.color)
         .setAuthor({ name: i.guild.name, iconURL: i.guild.iconURL() ?? undefined })
@@ -70,7 +71,7 @@ const commands = [
         o.setName('idea').setDescription('Your suggestion').setRequired(true).setMaxLength(1500),
       ),
     async execute(i) {
-      const channel = await getTextChannel(i.guild, config.suggestionChannelId);
+      const channel = await getTextChannel(i.guild, serverSettings.get(i.guild.id).suggestionChannelId);
       if (!channel) return i.reply({ embeds: [errorEmbed('Suggestion channel is not configured.')], ephemeral: true });
 
       const embed = new EmbedBuilder()

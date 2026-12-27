@@ -19,6 +19,7 @@ const svgCaptcha = require('svg-captcha');
 const { Resvg } = require('@resvg/resvg-js');
 const { errorEmbed, successEmbed, getTextChannel } = require('../utils');
 const config = require('../config');
+const serverSettings = require('../serverSettings');
 
 const CODE_LENGTH = 5;
 const MAX_ATTEMPTS = 5; // total wrong codes allowed (a new image is shown after each one)
@@ -27,11 +28,13 @@ const COOLDOWN_MS = 60 * 1000; // wait after 3 wrong answers
 // No look-alike characters (0/O, 1/I/l...)
 const CHARSET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-const pending = new Map(); // userId -> { code, roleId, expires, attempts }
-const cooldowns = new Map(); // userId -> timestamp when they can retry
+// both maps are keyed by server and member, so the same person can verify on two servers
+const keyOf = (i) => `${i.guild.id}:${i.user.id}`;
+const pending = new Map(); // key -> { code, roleId, expires, attempts }
+const cooldowns = new Map(); // key -> timestamp when they can retry
 
 // svg-captcha draws letters as paths (no system fonts needed), resvg turns it into a PNG for Discord
-function makeCaptcha(userId, roleId, attempts = 0) {
+function makeCaptcha(key, roleId, attempts = 0) {
   const { text, data } = svgCaptcha.create({
     size: CODE_LENGTH,
     charPreset: CHARSET,
@@ -42,7 +45,7 @@ function makeCaptcha(userId, roleId, attempts = 0) {
     height: 100,
     fontSize: 80,
   });
-  pending.set(userId, { code: text.toUpperCase(), roleId, expires: Date.now() + EXPIRES_MS, attempts });
+  pending.set(key, { code: text.toUpperCase(), roleId, expires: Date.now() + EXPIRES_MS, attempts });
   const png = new Resvg(data, { fitTo: { mode: 'width', value: 600 } }).render().asPng();
   return new AttachmentBuilder(png, { name: 'captcha.png' });
 }
@@ -67,7 +70,7 @@ function captchaMessage(file, roleId, note) {
 function checkMember(i, role) {
   if (!role) return 'The verification role no longer exists. Please contact the staff.';
   if (i.member.roles.cache.has(role.id)) return 'You are already verified. 🎉';
-  const until = cooldowns.get(i.user.id);
+  const until = cooldowns.get(keyOf(i));
   if (until && until > Date.now()) {
     return `Too many wrong answers. Try again <t:${Math.ceil(until / 1000)}:R>.`;
   }
@@ -75,7 +78,7 @@ function checkMember(i, role) {
 }
 
 async function logVerification(guild, user) {
-  const channel = await getTextChannel(guild, config.modLogChannelId);
+  const channel = await getTextChannel(guild, serverSettings.get(guild.id).modLogChannelId);
   if (!channel) return;
   const embed = new EmbedBuilder()
     .setColor(0x4ade80)
@@ -135,7 +138,7 @@ const components = {
     const error = checkMember(i, i.guild.roles.cache.get(roleId));
     if (error) return i.reply({ embeds: [errorEmbed(error)], ephemeral: true });
 
-    await i.reply({ ...captchaMessage(makeCaptcha(i.user.id, roleId), roleId), ephemeral: true });
+    await i.reply({ ...captchaMessage(makeCaptcha(keyOf(i), roleId), roleId), ephemeral: true });
   },
 
   // "New image" button: replaces the captcha (keeps the number of wrong codes)
@@ -144,8 +147,8 @@ const components = {
     const error = checkMember(i, i.guild.roles.cache.get(roleId));
     if (error) return i.update({ embeds: [errorEmbed(error)], components: [], files: [], attachments: [] });
 
-    const attempts = pending.get(i.user.id)?.attempts ?? 0;
-    await i.update({ ...captchaMessage(makeCaptcha(i.user.id, roleId, attempts), roleId), attachments: [] });
+    const attempts = pending.get(keyOf(i))?.attempts ?? 0;
+    await i.update({ ...captchaMessage(makeCaptcha(keyOf(i), roleId, attempts), roleId), attachments: [] });
   },
 
   // "Enter code" button: opens the popup
@@ -169,9 +172,9 @@ const components = {
 
   // Popup submitted: check the code
   async verify_modal(i) {
-    const entry = pending.get(i.user.id);
+    const entry = pending.get(keyOf(i));
     if (!entry || entry.expires < Date.now()) {
-      pending.delete(i.user.id);
+      pending.delete(keyOf(i));
       return i.reply({
         embeds: [errorEmbed('This captcha has expired. Click **Verify** on the panel again.')],
         ephemeral: true,
@@ -185,8 +188,8 @@ const components = {
       // The popup was opened from the captcha message, so we can edit that message directly
       const respond = (payload) => (i.isFromMessage() ? i.update({ ...payload, attachments: [] }) : i.reply({ ...payload, ephemeral: true }));
       if (left <= 0) {
-        pending.delete(i.user.id);
-        cooldowns.set(i.user.id, Date.now() + COOLDOWN_MS);
+        pending.delete(keyOf(i));
+        cooldowns.set(keyOf(i), Date.now() + COOLDOWN_MS);
         return respond({
           embeds: [errorEmbed(`Wrong code. No attempts left, try again <t:${Math.ceil((Date.now() + COOLDOWN_MS) / 1000)}:R>.`)],
           components: [],
@@ -195,11 +198,11 @@ const components = {
       }
       // Wrong code: show a brand new image right away
       const note = `❌ Wrong code. Here is a new image — **${left} attempt${left > 1 ? 's' : ''} left**.`;
-      return respond(captchaMessage(makeCaptcha(i.user.id, entry.roleId, entry.attempts), entry.roleId, note));
+      return respond(captchaMessage(makeCaptcha(keyOf(i), entry.roleId, entry.attempts), entry.roleId, note));
     }
 
-    pending.delete(i.user.id);
-    cooldowns.delete(i.user.id);
+    pending.delete(keyOf(i));
+    cooldowns.delete(keyOf(i));
     const role = i.guild.roles.cache.get(entry.roleId);
     if (!role) return i.reply({ embeds: [errorEmbed('The verification role no longer exists. Please contact the staff.')], ephemeral: true });
 

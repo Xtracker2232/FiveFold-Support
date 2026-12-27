@@ -1,6 +1,6 @@
 const { Client, GatewayIntentBits, Events, EmbedBuilder, ActivityType, PermissionFlagsBits } = require('discord.js');
 const config = require('./config');
-const serverSettings = require('./serverSettings'); // load first: fills config with the panel settings
+const serverSettings = require('./serverSettings');
 const { commands, components } = require('./commands');
 const { errorEmbed, getTextChannel } = require('./utils');
 const startPanel = require('./panel/server');
@@ -37,7 +37,7 @@ client.on(Events.MessageCreate, (message) => {
 
 const commandMap = new Map(commands.map((c) => [c.data.name, c]));
 
-// Register slash commands on the configured server
+// Register slash commands on a server
 async function registerCommands(guild) {
   try {
     const list = await guild.commands.set(commands.map((c) => c.data.toJSON()));
@@ -51,12 +51,13 @@ client.once(Events.ClientReady, async (c) => {
   console.log(`🤖 Logged in as ${c.user.tag}`);
   c.user.setActivity('Fivefold Studio games', { type: ActivityType.Playing });
 
-  const guild = c.guilds.cache.get(config.guildId);
-  if (guild) {
-    await registerCommands(guild);
-    away.syncAutomod(guild); // away mode survives a restart
+  if (!c.guilds.cache.has(config.guildId)) {
+    console.error('❌ The bot is not in the main server set in GUILD_ID (settings backup needs it)');
   }
-  else console.error('❌ The bot is not in the server set in GUILD_ID (invite it, commands will register automatically)');
+  await Promise.all([...c.guilds.cache.values()].map((guild) => {
+    away.syncAutomod(guild); // away mode survives a restart
+    return registerCommands(guild);
+  }));
 
   startPanel(client);
   roblox.start(client);
@@ -64,22 +65,21 @@ client.once(Events.ClientReady, async (c) => {
 });
 
 // Bot invited after it started: register right away, no restart needed
-client.on(Events.GuildCreate, (guild) => {
-  if (guild.id === config.guildId) registerCommands(guild);
-});
+client.on(Events.GuildCreate, registerCommands);
 
 // Welcome message + autorole
 client.on(Events.GuildMemberAdd, async (member) => {
-  if (config.autoroleId) {
-    await member.roles.add(config.autoroleId).catch((e) => console.error('Autorole failed:', e.message));
+  const settings = serverSettings.get(member.guild.id);
+  if (settings.autoroleId) {
+    await member.roles.add(settings.autoroleId).catch((e) => console.error('Autorole failed:', e.message));
   }
 
-  if (!serverSettings.get().welcomeEnabled) return;
-  const channel = await getTextChannel(member.guild, config.welcomeChannelId);
+  if (!settings.welcomeEnabled) return;
+  const channel = await getTextChannel(member.guild, settings.welcomeChannelId);
   if (!channel) return;
 
   const embed = new EmbedBuilder().setColor(config.color).setDescription(serverSettings.welcomeText(member).slice(0, 4096));
-  if (serverSettings.get().welcomeAvatar) embed.setThumbnail(member.user.displayAvatarURL({ size: 256 }));
+  if (settings.welcomeAvatar) embed.setThumbnail(member.user.displayAvatarURL({ size: 256 }));
 
   await channel.send({ embeds: [embed] }).catch(console.error);
 });
@@ -88,9 +88,10 @@ client.on(Events.GuildMemberAdd, async (member) => {
 // Admins (Manage Server) can always use everything.
 function commandDenied(member, cmd) {
   if (!member || member.permissions.has(PermissionFlagsBits.ManageGuild)) return null;
-  const isMod = member.roles.cache.has(config.modRoleId);
+  const { modRoleId, memberRoleId } = serverSettings.get(member.guild.id);
+  const isMod = member.roles.cache.has(modRoleId);
   if (cmd.mod) return isMod ? null : 'Only moderators can use this command.';
-  if (!cmd.open && !isMod && member.roles.cache.has(config.memberRoleId)) return 'You are not allowed to use bot commands.';
+  if (!cmd.open && !isMod && member.roles.cache.has(memberRoleId)) return 'You are not allowed to use bot commands.';
   return null;
 }
 

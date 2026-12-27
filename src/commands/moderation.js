@@ -99,7 +99,7 @@ module.exports = [
     async execute(i) {
       const user = i.options.getUser('user');
       const reason = reasonOf(i);
-      const count = addWarn(user.id, { reason, moderator: i.user.id, date: Date.now() });
+      const count = addWarn(i.guild.id, user.id, { reason, moderator: i.user.id, date: Date.now() });
       await user.send(`You have been warned in **${i.guild.name}**. Reason: ${reason}`).catch(() => {});
       await i.reply({ embeds: [successEmbed(`**${user.tag}** has been warned. (Total: ${count})`)] });
       await modLog(i.guild, { action: `Warn #${count}`, target: user, moderator: i.user, reason, color: 0xffd43b });
@@ -113,7 +113,7 @@ module.exports = [
       .addUserOption((o) => o.setName('user').setDescription('Member').setRequired(true)),
     async execute(i) {
       const user = i.options.getUser('user');
-      const warns = getWarns(user.id);
+      const warns = getWarns(i.guild.id, user.id);
       const embed = new EmbedBuilder()
         .setColor(config.color)
         .setTitle(`Warnings for ${user.tag}`)

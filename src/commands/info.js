@@ -56,7 +56,7 @@ const commands = [
           { name: '🆔 ID', value: user.id, inline: true },
           { name: '📅 Account created', value: ts(user.createdAt), inline: true },
           { name: '📥 Joined server', value: member ? ts(member.joinedAt) : 'Not a member', inline: true },
-          { name: '⚠️ Warnings', value: `${getWarns(user.id).length}`, inline: true },
+          { name: '⚠️ Warnings', value: `${getWarns(i.guild.id, user.id).length}`, inline: true },
           { name: '🎭 Roles', value: roles || 'None' },
         );
       await i.reply({ embeds: [embed] });

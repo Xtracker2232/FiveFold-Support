@@ -14,35 +14,37 @@ const config = require('./config');
 const serverSettings = require('./serverSettings');
 
 const RULE = 'Owner away (Fivefold bot)';
-let ruleId = '';
-const owners = (guild) => [...new Set([guild.ownerId, config.aiAdminId])].filter((id) => /^\d+$/.test(id || '') && !guild.roles.cache.has(id));
+const ruleIds = new Map(); // guildId -> AutoMod rule id
+const isRole = (guild, id) => guild.client.guilds.cache.some((g) => g.roles.cache.has(id)); // AI_ADMIN_ID may be a role of the main server
+const owners = (guild) => [...new Set([guild.ownerId, config.aiAdminId])].filter((id) => /^\d+$/.test(id || '') && !isRole(guild, id));
 
 // AutoMod shows this to the person whose message is blocked (150 characters max, no mentions)
-const blockText = () =>
-  serverSettings.get().awayText.replace(/\{user\}\s*,?\s*/g, '').replace(/\s{2,}/g, ' ').trim().slice(0, 150);
+const blockText = (guildId) =>
+  serverSettings.get(guildId).awayText.replace(/\{user\}\s*,?\s*/g, '').replace(/\s{2,}/g, ' ').trim().slice(0, 150);
 
 // Turns the AutoMod rule on or off to match the away setting. Returns an error text, or '' when all is fine.
 async function syncAutomod(guild) {
   if (!guild) return '';
-  const on = serverSettings.get().ownerAway;
+  const on = serverSettings.get(guild.id).ownerAway;
   try {
     const rule = (await guild.autoModerationRules.fetch()).find((r) => r.name === RULE);
-    if (rule) ruleId = rule.id;
+    if (rule) ruleIds.set(guild.id, rule.id);
     if (!rule && !on) return '';
     const data = {
       triggerMetadata: { regexPatterns: owners(guild).map((id) => `<@!?${id}>`) },
-      actions: [{ type: AutoModerationActionType.BlockMessage, metadata: { customMessage: blockText() } }],
+      actions: [{ type: AutoModerationActionType.BlockMessage, metadata: { customMessage: blockText(guild.id) } }],
       enabled: on,
       reason: on ? 'Owner is away' : 'Owner is back',
     };
     if (rule) await rule.edit(data);
     else {
-      ruleId = (await guild.autoModerationRules.create({
+      const created = await guild.autoModerationRules.create({
         name: RULE,
         eventType: AutoModerationRuleEventType.MessageSend,
         triggerType: AutoModerationRuleTriggerType.Keyword,
         ...data,
-      })).id;
+      });
+      ruleIds.set(guild.id, created.id);
     }
     return '';
   } catch (err) {
@@ -60,24 +62,23 @@ function notice(channel, user) {
   if (Date.now() - (recent.get(key) || 0) < 10_000) return;
   recent.set(key, Date.now());
   channel
-    .send({ content: serverSettings.awayText(user), allowedMentions: { users: [user.id] } })
+    .send({ content: serverSettings.awayText(channel.guild.id, user), allowedMentions: { users: [user.id] } })
     .then((m) => setTimeout(() => m.delete().catch(() => {}), 10_000))
     .catch(() => {});
 }
 
 // AutoMod just blocked a ping of the owner: tell the person, right in the channel
 async function onBlocked(execution) {
-  if (execution.guild.id !== config.guildId || !serverSettings.get().ownerAway) return;
+  if (!serverSettings.get(execution.guild.id).ownerAway) return;
   if (execution.action.type !== AutoModerationActionType.BlockMessage) return;
-  if (execution.ruleId !== ruleId && execution.autoModerationRule?.name !== RULE) return;
+  if (execution.ruleId !== ruleIds.get(execution.guild.id) && execution.autoModerationRule?.name !== RULE) return;
   const channel = execution.channel ?? (await execution.guild.channels.fetch(execution.channelId).catch(() => null));
   const user = execution.user ?? (await execution.guild.client.users.fetch(execution.userId).catch(() => null));
   if (channel?.isTextBased() && user) notice(channel, user);
 }
 
 function onMessage(message) {
-  const s = serverSettings.get();
-  if (!s.ownerAway || message.author.bot || !message.guild || message.guild.id !== config.guildId) return false;
+  if (!message.guild || message.author.bot || !serverSettings.get(message.guild.id).ownerAway) return false;
   const ids = owners(message.guild);
   if (ids.includes(message.author.id)) return false;
   if (!ids.some((id) => message.mentions.users.has(id))) return false; // also true for a reply with ping on

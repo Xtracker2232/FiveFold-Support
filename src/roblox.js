@@ -1,10 +1,9 @@
 // Roblox game live info (player count + leaderboard), everything set from the web panel.
 // Player count: public Roblox API, no key needed.
 // Leaderboard: Open Cloud ordered data stores "DCScore_<board>", keys "u_<userId>". Needs ROBLOX_API_KEY (read only).
-const fs = require('node:fs');
-const path = require('node:path');
 const { EmbedBuilder, ActivityType, ChannelType, PermissionFlagsBits, escapeMarkdown } = require('discord.js');
 const config = require('./config');
+const { perGuild } = require('./store');
 
 const UNIVERSE = process.env.ROBLOX_UNIVERSE_ID || '10784053801';
 const KEY = process.env.ROBLOX_API_KEY;
@@ -24,26 +23,19 @@ const BOARDS = {
   clients: { name: 'Customers', fr: 'Clients', col: 'Cust.', icon: '🤝', fmt: short },
 };
 
-const file = path.join(config.dataDir, 'roblox.json');
+// Settings of each server, saved in DATA_DIR/roblox*.json. The bot has one single status for all servers:
+// it is always read from the main server's file, whatever server it was changed from.
 const defaults = {
   status: { enabled: false, text: '{players} playing Data Center' },
   counter: { enabled: false, channelId: '', text: '🎮 Players in game: {players}' },
   board: { enabled: false, channelId: '', sort: 'money', size: 10, messageId: '', messageChannelId: '' },
 };
-let settings = load();
-if (settings.counter.text === '🟢 Playing: {players}') settings.counter.text = defaults.counter.text;
-function load() {
-  try {
-    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { status: { ...defaults.status, ...s.status }, counter: { ...defaults.counter, ...s.counter }, board: { ...defaults.board, ...s.board } };
-  } catch {
-    return structuredClone(defaults);
-  }
-}
-function save() {
-  fs.mkdirSync(config.dataDir, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
-}
+const store = perGuild('roblox', (s) => {
+  const r = { status: { ...defaults.status, ...s.status }, counter: { ...defaults.counter, ...s.counter }, board: { ...defaults.board, ...s.board } };
+  if (r.counter.text === '🟢 Playing: {players}') r.counter.text = defaults.counter.text;
+  return r;
+});
+const statusSettings = () => store.get(config.guildId).status;
 
 // ---------- Roblox API ----------
 const cache = new Map(); // url -> { at, data }
@@ -184,65 +176,81 @@ async function boardEmbeds(sort, size) {
 }
 
 let client = null;
-let renaming = 0; // when the current rename started (0 = none)
-const counter = { current: '', wanted: '', error: '' };
 let running = Promise.resolve();
-let renamedAt = 0;
 let lastStatus = '';
-let lastError = '';
+// what happens on each server: guildId -> { counter, renaming (when the current rename started, 0 = none), renamedAt, lastError }
+const live = new Map();
+function liveOf(guildId) {
+  if (!live.has(guildId)) live.set(guildId, { counter: { current: '', wanted: '', error: '' }, renaming: 0, renamedAt: 0, lastError: '' });
+  return live.get(guildId);
+}
 
 async function tickStatus(g) {
-  if (!settings.status.enabled) {
+  const status = statusSettings();
+  if (!status.enabled) {
     if (lastStatus) { client.user.setActivity('Fivefold Studio games', { type: ActivityType.Playing }); lastStatus = ''; }
     return;
   }
-  const text = fill(settings.status.text, g).slice(0, 128);
+  const text = fill(status.text, g).slice(0, 128);
   if (text !== lastStatus) { client.user.setActivity(text, { type: ActivityType.Watching }); lastStatus = text; }
 }
 
-async function tickCounter(g) {
-  const c = settings.counter;
+async function tickCounter(guild, g) {
+  const c = store.get(guild.id).counter;
+  const state = liveOf(guild.id);
+  const { counter } = state;
   if (!c.enabled || !c.channelId) return;
-  const ch = client.guilds.cache.get(config.guildId)?.channels.cache.get(c.channelId);
+  const ch = guild.channels.cache.get(c.channelId);
   if (!ch) throw new Error('Salon vocal du compteur introuvable');
   if (!ch.permissionsFor(ch.guild.members.me)?.has(PermissionFlagsBits.ManageChannels)) { counter.error = 'Le bot n\'a pas la permission « Gérer les salons » sur ce salon vocal'; return; }
   const name = fill(c.text, g).slice(0, 100);
   counter.current = ch.name;
   counter.wanted = name;
   // Discord allows 2 renames per 10 min: never wait in its queue (that blocked the panel), retry on the next tick
-  if (renaming || name === ch.name || Date.now() - renamedAt < 5 * 60_000) return;
-  renaming = Date.now();
+  if (state.renaming || name === ch.name || Date.now() - state.renamedAt < 5 * 60_000) return;
+  state.renaming = Date.now();
   ch.setName(name)
-    .then(() => { renamedAt = Date.now(); counter.error = ''; counter.current = name; })
+    .then(() => { state.renamedAt = Date.now(); counter.error = ''; counter.current = name; })
     .catch((e) => { counter.error = e.message; console.error('🎮 Roblox counter:', e.message); })
-    .finally(() => { renaming = 0; });
+    .finally(() => { state.renaming = 0; });
 }
 
-async function tickBoard() {
+// render = boardEmbeds, or a version that remembers its result when several servers show the same board
+async function tickBoard(guild, render) {
+  const settings = store.get(guild.id);
   const b = settings.board;
-  delete b.boards;
   if (!b.enabled || !b.channelId) return;
-  const ch = client.guilds.cache.get(config.guildId)?.channels.cache.get(b.channelId);
+  const ch = guild.channels.cache.get(b.channelId);
   if (!ch?.isTextBased()) throw new Error('Salon du classement introuvable');
-  const embeds = await boardEmbeds(b.sort, b.size);
+  const embeds = await render(b.sort, b.size);
   let msg = null;
   if (b.messageId && b.messageChannelId === ch.id) msg = await ch.messages.fetch(b.messageId).catch(() => null);
   if (msg) await msg.edit({ embeds });
   else {
     msg = await ch.send({ embeds });
-    b.messageId = msg.id; b.messageChannelId = ch.id; save();
+    b.messageId = msg.id; b.messageChannelId = ch.id; store.set(guild.id, settings);
   }
 }
 
-async function run(what) {
-  const errors = [];
+async function run(what, guilds = [...client.guilds.cache.values()]) {
+  const common = []; // errors that concern every server
   let g = null;
-  try { g = await game(); } catch (e) { errors.push(e.message); }
-  if (g && what.status) await tickStatus(g).catch((e) => errors.push('Statut : ' + e.message));
-  if (g && what.counter) await tickCounter(g).catch((e) => errors.push('Compteur : ' + e.message));
-  if (what.board) await tickBoard().catch((e) => errors.push('Classement : ' + e.message));
-  lastError = errors.join(' · ');
-  if (lastError) console.error('🎮 Roblox:', lastError);
+  try { g = await game(); } catch (e) { common.push(e.message); }
+  if (g && what.status) await tickStatus(g).catch((e) => common.push('Statut : ' + e.message));
+  const boards = new Map(); // same board on several servers: ask Roblox once
+  const render = (sort, size) => {
+    const key = `${sort}:${size}`;
+    if (!boards.has(key)) boards.set(key, boardEmbeds(sort, size));
+    return boards.get(key);
+  };
+  for (const guild of guilds) {
+    const errors = [...common];
+    if (g && what.counter) await tickCounter(guild, g).catch((e) => errors.push('Compteur : ' + e.message));
+    if (what.board) await tickBoard(guild, render).catch((e) => errors.push('Classement : ' + e.message));
+    const state = liveOf(guild.id);
+    state.lastError = errors.join(' · ');
+    if (state.lastError) console.error(`🎮 Roblox (${guild.name}):`, state.lastError);
+  }
 }
 
 function start(c) {
@@ -254,37 +262,30 @@ function start(c) {
 }
 
 // ---------- panel ----------
-async function panelInfo() {
+async function panelInfo(guild) {
   const g = await game().catch((e) => ({ error: e.message }));
   const min = (t) => (t ? Math.round((Date.now() - t) / 60000) : null);
+  const { counter, renamedAt, renaming, lastError } = liveOf(guild.id);
+  const settings = { ...store.get(guild.id), status: statusSettings() };
   const counterInfo = { ...counter, renamedMinAgo: min(renamedAt), waitingMin: min(renaming) };
   return { settings, game: g, counter: counterInfo, hasKey: Boolean(KEY), universe: UNIVERSE, boards: Object.entries(BOARDS).map(([id, b]) => ({ id, name: b.fr, icon: b.icon })), lastError };
 }
 
-function update(body) {
-  const before = structuredClone(settings);
-  try {
-    return apply(body);
-  } catch (err) {
-    settings = before;
-    throw err;
-  }
-}
-function apply(body) {
+function update(guild, body) {
   const s = body ?? {};
+  const settings = structuredClone(store.get(guild.id)); // saved at the end, only if everything is valid
+  let status = null;
   const txt = (v, max, d) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : d);
-  const guild = client.guilds.cache.get(config.guildId);
   const okChannel = (id, text) => {
-    const ch = guild?.channels.cache.get(String(id || ''));
+    const ch = guild.channels.cache.get(String(id || ''));
     return ch && (!text || ch.isTextBased()) ? ch.id : '';
   };
   if (s.status) {
-    settings.status.enabled = Boolean(s.status.enabled);
-    settings.status.text = txt(s.status.text, 128, defaults.status.text);
+    status = { enabled: Boolean(s.status.enabled), text: txt(s.status.text, 128, defaults.status.text) };
   }
   if (s.counter) {
     settings.counter.enabled = Boolean(s.counter.enabled);
-    if (okChannel(s.counter.channelId) !== settings.counter.channelId) renamedAt = 0;
+    if (okChannel(s.counter.channelId) !== settings.counter.channelId) liveOf(guild.id).renamedAt = 0;
     settings.counter.channelId = okChannel(s.counter.channelId);
     if (settings.counter.channelId && !guild.channels.cache.get(settings.counter.channelId).isVoiceBased()) throw new Error('Le compteur doit être un salon vocal');
     settings.counter.text = txt(s.counter.text, 100, defaults.counter.text);
@@ -300,16 +301,15 @@ function apply(body) {
     if (settings.board.enabled && !settings.board.channelId) throw new Error('Choisis un salon pour le classement');
     if (settings.board.enabled && !KEY) throw new Error('Le classement a besoin de la variable ROBLOX_API_KEY sur Railway');
   }
-  save();
+  store.set(guild.id, settings);
+  if (status) store.set(config.guildId, { ...store.get(config.guildId), status });
   // answer the panel right away; the Discord updates run in the background
-  running = running.then(() => run({ status: true, counter: true, board: true })).catch(() => {});
-  return panelInfo();
+  running = running.then(() => run({ status: true, counter: true, board: true }, [guild])).catch(() => {});
+  return panelInfo(guild);
 }
 
 // all channels the counter can rename (text, voice, announcement, stage)
-function counterChannels() {
-  const guild = client.guilds.cache.get(config.guildId);
-  if (!guild) return [];
+function counterChannels(guild) {
   const types = [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildAnnouncement, ChannelType.GuildStageVoice];
   return guild.channels.cache
     .filter((c) => types.includes(c.type))
